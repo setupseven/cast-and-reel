@@ -9,6 +9,11 @@
 (()=>{
 const CR=window.CR;if(!CR)return;
 const PREFIX='castandreel-v1-',LS='castreel-net',MAXP=4;
+// How phones find each other directly. When a network blocks that, the relay below takes over.
+// ?relay in the address makes a guest use the relay from the start (for testing).
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+const FORCE_RELAY=/[?&]relay\b/.test(location.search);
+const PEEROPT={debug:0,config:ICE};
 const LETTERS='ABCDEFGHJKLMNPQRSTUVWXYZ';
 const esc=CR.esc;
 const N={mode:null,role:'player',code:'',name:'',peer:null,conn:null,seats:[],watchers:0,lobby:null,msg:'',retry:null,lastTurn:null,ovOpen:{}};
@@ -104,9 +109,10 @@ function bar(){
  if(N.mode!=='host'&&N.mode!=='client'){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='net-bar';document.body.appendChild(el);el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)click(b.dataset.a,b.dataset.i)})}
  const G=CR.G,online=N.mode==='host'?N.seats.filter(s=>s.host||s.conn).length:(N.lobby?N.lobby.seats.filter(s=>s.online).length:0);
- const who=N.mode==='client'&&!N.conn?'reconnecting…':N.mode==='host'?(N.peer&&!N.peer.disconnected?'hosting':'connecting…'):'connected';
+ const hostUp=N.mode==='host'&&((N.peer&&N.peer.open&&!N.peer.disconnected)||(N.relays||[]).some(c=>c.connected));
+ const who=N.mode==='client'&&!N.conn?'reconnecting…':N.mode==='host'?(hostUp?'hosting':'connecting…'):'connected'+(N.via==='relay'?' (relay)':'');
  const turn=G&&!G.over?(CR.ME===G.cur?' · <b>your turn</b>':` · ${esc(G.players[G.cur].name)}'s turn`):'';
- el.innerHTML=`<span>${dot(N.mode==='host'?!!N.peer&&!N.peer.disconnected:!!N.conn)} Game <b>${esc(N.code)}</b> · ${who} · ${online} online${CR.ME===-1?' · overseer':''}${turn}</span><button class="btnsm" data-a="net-leave">Leave</button>`;
+ el.innerHTML=`<span>${dot(N.mode==='host'?hostUp:!!N.conn)} Game <b>${esc(N.code)}</b> · ${who} · ${online} online${CR.ME===-1?' · overseer':''}${turn}</span><button class="btnsm" data-a="net-leave">Leave</button>`;
  document.title=(G&&!G.over&&CR.ME===G.cur?'🎣 Your turn · ':'')+'Cast & Reel';
 }
 
@@ -146,37 +152,41 @@ function host(role,resume){
  N.mode='host';N.role=role;N.msg='';
  if(!resume){N.code=newCode();N.seats=role==='player'?[{name:N.name,host:true}]:[];CR.G=null}
  CR.ME=myHostSeat();
- openHostPeer(resume);rerender();save();
+ openHostPeer(resume);hostRelay();rerender();save();
 }
 const myHostSeat=()=>{const k=N.seats.findIndex(s=>s.host);return k<0?-1:k};
 function openHostPeer(resume,tries=0){
- if(N.peer)try{N.peer.destroy()}catch(e){}
- const peer=new Peer(PREFIX+N.code,{debug:0});N.peer=peer;
+ if(N.peer)try{N.peer.destroy()}catch(e){}N.peer=null;
+ if(typeof Peer==='undefined')return;
+ const peer=new Peer(PREFIX+N.code,PEEROPT);N.peer=peer;
  peer.on('open',()=>{N.msg='';rerender()});
  peer.on('connection',conn=>{conn.on('data',m=>hostMsg(conn,m));conn.on('close',()=>dropConn(conn));conn.on('error',()=>dropConn(conn))});
  peer.on('disconnected',()=>{bar();setTimeout(()=>{if(N.peer===peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},2000)});
  peer.on('error',e=>{
   if(e.type==='unavailable-id'){
    if(resume&&tries<20){N.msg='Getting the game code back…';bar();setTimeout(()=>{if(N.mode==='host')openHostPeer(true,tries+1)},3000)}   // the old page's connection takes a moment to expire
-   else{N.code=newCode();openHostPeer(false);save()}
+   else{N.code=newCode();openHostPeer(false);hostRelay();save()}
   }else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){N.msg='Lost the connection. Trying again…';bar();setTimeout(()=>{if(N.peer===peer&&N.mode==='host')openHostPeer(true)},4000)}
   rerender();
  });
 }
 function hostMsg(conn,m){
  if(!m||typeof m!=='object')return;
+ const cv=conns.get(conn);if(cv)cv.heard=Date.now();
+ if(m.t==='ping'){if(cv&&m.seq!==N.seq)sendSync(conn,cv);else send({t:'pong'},conn);return}
  if(m.t==='hello'){
   const name=cleanName(m.name)||'Angler',G=CR.G;
-  if(m.role==='watch'){conns.set(conn,{seat:-1});N.watchers=countWatchers()}
+  if(m.role==='watch'){conns.set(conn,{seat:-1,heard:Date.now()});N.watchers=countWatchers()}
   else{
    let k=N.seats.findIndex(s=>!s.host&&s.name.toLowerCase()===name.toLowerCase());
-   if(k>=0&&N.seats[k].conn&&N.seats[k].conn!==conn&&N.seats[k].conn.open){send({t:'reject',why:`Someone named ${name} is already playing. Pick another name.`},conn);return}
+   // the same name coming back (a reload, a new tab, a dropped phone) takes over its seat; the old link is closed
+   if(k>=0&&N.seats[k].conn&&N.seats[k].conn!==conn){const old=N.seats[k].conn;N.seats[k].conn=null;conns.delete(old);try{old.close()}catch(e){}}
    if(k<0){
     if(G&&!G.over){send({t:'reject',why:'That game has already started. Join with the same name you started with, or watch as overseer.'},conn);return}
     if(N.seats.length>=MAXP){send({t:'reject',why:'That game already has 4 anglers. You can watch as overseer.'},conn);return}
     N.seats.push({name});k=N.seats.length-1;
    }
-   N.seats[k].conn=conn;conns.set(conn,{seat:k});
+   N.seats[k].conn=conn;conns.set(conn,{seat:k,heard:Date.now()});
   }
   rerender();broadcast();save();return;
  }
@@ -202,39 +212,99 @@ function startGame(){
 function broadcast(){
  if(N.mode!=='host')return;
  const seats=N.seats.map(s=>({name:s.name,host:!!s.host,online:!!(s.host||s.conn)}));
- const base={t:'sync',code:N.code,G:CR.G,seats,watchers:N.watchers,biome:CR.setupBiome};
+ N.seq=Math.max((N.seq||0)+1,Date.now());   // keeps rising even after the host reloads
+ const base={t:'sync',seq:N.seq,code:N.code,G:CR.G,seats,watchers:N.watchers,biome:CR.setupBiome};
  conns.forEach((v,c)=>{if(c.open)send({...base,you:v.seat},c)});
  bar();
 }
+function sendSync(c,v){const seats=N.seats.map(s=>({name:s.name,host:!!s.host,online:!!(s.host||s.conn)}));
+ send({t:'sync',seq:N.seq||0,code:N.code,G:CR.G,seats,watchers:N.watchers,biome:CR.setupBiome,you:v.seat},c)}
 const send=(m,c=N.conn)=>{try{if(c&&c.open)c.send(m)}catch(e){console.error(e)}};
+
+// ---------------------------------------------------------------- relay: the backup route
+// When phones can't link directly (mobile data and some Wi-Fi block it), messages go through a free public
+// MQTT message server over a normal secure web connection. The host listens on both routes all the time.
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const RTOPIC=()=>'castandreel/v1/'+N.code;
+const rid=()=>Math.random().toString(36).slice(2,12);
+const hasRelay=()=>typeof mqtt!=='undefined';
+// a relay link looks like a PeerJS connection to the rest of this file: open, send, close, on('data'|'close')
+function vconn(sendFn){const h={};const c={open:true,relay:true,
+ send:m=>{if(c.open)sendFn(m)},close:()=>{if(!c.open)return;c.open=false;(h.close||[]).forEach(f=>f())},
+ on:(ev,f)=>{(h[ev]=h[ev]||[]).push(f);return c},emit:(ev,x)=>(h[ev]||[]).forEach(f=>f(x))};return c}
+function stopRelay(){(N.relays||[]).forEach(c=>{try{c.end(true)}catch(e){}});N.relays=[];if(N.rconns)N.rconns.forEach(v=>v.close());N.rconns=new Map()}
+const parse=buf=>{try{return JSON.parse(buf.toString())}catch(e){return null}};
+function hostRelay(){
+ stopRelay();if(!hasRelay())return;
+ const topic=RTOPIC();
+ N.relays=BROKERS.map(url=>{const c=mqtt.connect(url,{connectTimeout:10000,reconnectPeriod:3000,clientId:'crh_'+rid()});
+  c.on('connect',()=>{c.subscribe(topic+'/h',{qos:1});bar()});c.on('error',()=>{});c.on('close',()=>bar());
+  c.on('message',(t,buf)=>{const x=parse(buf);if(!x||typeof x.from!=='string'||x.from.length>20||!x.m)return;
+   const key=url+'|'+x.from;let vc=N.rconns.get(key);
+   if(!vc||!vc.open){if(x.m.t!=='hello'){c.publish(topic+'/c/'+x.from,JSON.stringify({t:'who'}),{qos:1});return}   // a link starts with hello: someone we don't know yet (say, after this page reloaded) is asked to say it
+    vc=vconn(m=>c.publish(topic+'/c/'+x.from,JSON.stringify(m),{qos:1}));N.rconns.set(key,vc);
+    vc.on('data',m=>hostMsg(vc,m));vc.on('close',()=>{if(N.rconns.get(key)===vc)N.rconns.delete(key);dropConn(vc)})}
+   vc.emit('data',x.m)});
+  return c});
+}
+function clientRelay(){
+ if(!hasRelay()){N.msg='Can\'t reach the host from this network.';rerender();return}
+ stopRelay();N.via='relay';
+ const me=N.rid||(N.rid=rid()),topic=RTOPIC();let k=N.broker||0;
+ const tryBroker=()=>{
+  const url=BROKERS[k],c=mqtt.connect(url,{connectTimeout:8000,reconnectPeriod:0,clientId:'crc_'+rid()});N.relays=[c];let ok=false;
+  c.on('error',()=>{});
+  c.on('connect',()=>{ok=true;N.broker=k;c.subscribe(topic+'/c/'+me,{qos:1},()=>{
+   const vc=vconn(m=>c.publish(topic+'/h',JSON.stringify({from:me,m}),{qos:1}));
+   vc.on('data',m=>{N.heard=Date.now();if(m&&m.t==='pong')return;clientMsg(m)});
+   c.on('message',(t,buf)=>{const m=parse(buf);if(m)vc.emit('data',m)});
+   N.conn=vc;N.heard=Date.now();send({t:'hello',name:N.name,role:N.role});rerender()})});
+  c.on('close',()=>{if(N.relays[0]!==c||N.mode!=='client')return;
+   if(!ok){try{c.end(true)}catch(e){}k=(k+1)%BROKERS.length;setTimeout(()=>{if(N.mode==='client'&&N.relays[0]===c)tryBroker()},1500)}
+   else{if(N.conn&&N.conn.relay){N.conn.close();N.conn=null}try{c.end(true)}catch(e){}N.relays=[];setTimeout(()=>{if(N.mode==='client'&&!N.conn)connect()},2000)}});
+ };
+ tryBroker();
+}
 
 // ---------------------------------------------------------------- client
 function join(code,role){
- N.mode='client';N.role=role;N.code=code;N.lobby=null;N.msg='';CR.G=null;CR.ME=role==='watch'?-1:null;
- if(N.peer)try{N.peer.destroy()}catch(e){}
- const peer=new Peer({debug:0});N.peer=peer;
- peer.on('open',()=>connect());
+ N.mode='client';N.role=role;N.code=code;N.lobby=null;N.msg='';N.tries=0;CR.G=null;CR.ME=role==='watch'?-1:null;
+ if(N.peer)try{N.peer.destroy()}catch(e){}N.peer=null;
+ N.msg='Reaching the game server…';rerender();save();
+ if(FORCE_RELAY)N.via='relay';
+ if(N.via==='relay'||typeof Peer==='undefined'){clientRelay();return}
+ const peer=new Peer(PEEROPT);N.peer=peer;
+ const openTimer=setTimeout(()=>{if(N.peer===peer&&!peer.open&&!N.conn)clientRelay()},10000);   // no direct route to the server: use the relay
+ peer.on('open',()=>{clearTimeout(openTimer);if(N.via!=='relay')connect()});
  peer.on('error',e=>{
-  if(e.type==='peer-unavailable'){N.msg=`Can't reach game ${N.code}. Is the host's page open? Trying again…`;N.conn=null;rerender();retryLater()}
-  else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){N.msg='Lost the connection. Trying again…';N.conn=null;rerender();setTimeout(()=>{if(N.peer===peer&&N.mode==='client')join(N.code,N.role)},4000)}
+  if(N.via==='relay')return;
+  if(e.type==='peer-unavailable'){clientRelay()}   // the host may only be on the relay
+  else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){if(!N.conn)clientRelay()}
  });
  peer.on('disconnected',()=>{setTimeout(()=>{if(N.peer===peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},2000)});
- rerender();save();
 }
 function retryLater(){clearTimeout(N.retry);N.retry=setTimeout(()=>{if(N.mode==='client'&&!N.conn)connect()},3000)}
 function connect(){
- if(!N.peer||N.peer.destroyed)return;
- const conn=N.peer.connect(PREFIX+N.code,{reliable:true});
- conn.on('open',()=>{N.conn=conn;N.msg='';send({t:'hello',name:N.name,role:N.role});bar()});
- conn.on('data',m=>clientMsg(m));
+ N.tries=(N.tries||0)+1;
+ if(!N.lobby)N.msg=N.tries<4?'Connecting to the host…':`Still trying to reach game ${N.code}. Is the host's page open, with the screen on?`;
+ rerender();
+ if(N.via==='relay'||!N.peer||N.peer.destroyed||!N.peer.open){clientRelay();return}
+ if(N.pending)try{N.pending.close()}catch(e){}
+ const conn=N.peer.connect(PREFIX+N.code,{reliable:true});N.pending=conn;
+ const timer=setTimeout(()=>{if(!conn.open&&N.pending===conn){try{conn.close()}catch(e){}N.pending=null;clientRelay()}},8000);   // no direct link: use the relay
+ conn.on('open',()=>{clearTimeout(timer);N.pending=null;N.conn=conn;N.via='direct';N.heard=Date.now();send({t:'hello',name:N.name,role:N.role});rerender()});
+ conn.on('data',m=>{N.heard=Date.now();if(m&&m.t==='pong')return;clientMsg(m)});
  conn.on('close',()=>{if(N.conn===conn){N.conn=null;N.msg='The host went offline. Waiting for them to come back…';rerender();retryLater()}});
 }
 function clientMsg(m){
  if(!m||typeof m!=='object')return;
- if(m.t==='reject'){N.msg=m.why||'The host said no.';const c=N.code;leave(true);N.code=c;rerender();return}
+ if(m.t==='reject'){const why=m.why||'The host said no.',c=N.code;leave(true);N.code=c;N.msg=why;rerender();return}
+ if(m.t==='who'){send({t:'hello',name:N.name,role:N.role});return}
  if(m.t==='kicked'){leave(true);N.msg='The host removed you from the game.';rerender();return}
  if(m.t==='sync'){
-  N.lobby=m;CR.G=m.G||null;CR.ME=N.role==='watch'?-1:(typeof m.you==='number'?m.you:null);N.msg='';
+  if(typeof m.seq==='number'&&N.seq!=null&&m.seq<N.seq&&m.seq!==0&&N.lastCode===m.code)return;   // an older update arriving late
+  N.seq=m.seq;N.lastCode=m.code;
+  N.lobby=m;N.tries=0;CR.G=m.G||null;CR.ME=N.role==='watch'?-1:(typeof m.you==='number'?m.you:null);N.msg='';
   const G=CR.G,mine=G&&!G.over&&CR.ME===G.cur;
   if(mine&&N.lastTurn!==G.turnNo){N.lastTurn=G.turnNo;navigator.vibrate?.(150)}
   rerender();
@@ -246,14 +316,14 @@ function leave(quiet){
  clearTimeout(N.retry);
  if(N.mode==='host'&&!quiet)lsSet(LS+'-hosted',null);
  if(N.mode==='host')conns.forEach((v,c)=>{send({t:'reject',why:'The host ended the game.'},c);try{c.close()}catch(e){}});
- conns.clear();if(N.peer)try{N.peer.destroy()}catch(e){}
- N.peer=null;N.conn=null;N.mode=null;N.lobby=null;N.seats=[];N.watchers=0;N.msg='';
+ conns.clear();if(N.peer)try{N.peer.destroy()}catch(e){}stopRelay();
+ N.peer=null;N.conn=null;N.pending=null;N.mode=null;N.lobby=null;N.seats=[];N.watchers=0;N.msg='';N.via=null;
  CR.G=null;CR.ME=null;try{sessionStorage.removeItem(LS)}catch(e){}
  if(!quiet)rerender();else bar();
 }
 function boot(){
  const d=load();N.name=d.name||lsGet(LS+'-name')||'';
- if(typeof Peer==='undefined'){N.mode='local';N.msg='';rerender();
+ if(typeof Peer==='undefined'&&!hasRelay()){N.mode='local';N.msg='';rerender();
   const el=document.createElement('div');el.id='net-bar';el.innerHTML='<span>Online play could not load (no internet?). Playing on this screen.</span>';document.body.appendChild(el);return}
  if(d.mode==='host'&&d.code){N.code=d.code;N.role=d.role||'player';N.seats=(d.seats||[]).map(s=>({name:s.name,host:s.host}));
   if(d.G)CR.G=d.G;if(d.biome)CR.setupBiome=d.biome;if(d.opts)CR.setupOpts=d.opts;
@@ -261,6 +331,18 @@ function boot(){
  if(d.mode==='client'&&d.code){join(d.code,d.role||'player');return}
  rerender();
 }
-window.NET={get active(){return N.mode==='host'},screen,seatsHTML,extra,click};
+// heartbeat: a phone that sleeps can drop the link without saying so
+setInterval(()=>{
+ if(N.mode==='client'&&N.conn){send({t:'ping',seq:N.seq});if(Date.now()-(N.heard||0)>15000){const c=N.conn;N.conn=null;try{c.close()}catch(e){}
+  N.msg=N.lobby?'Lost the host. Reconnecting…':`Can't reach game ${N.code}. Is the host's page open, with the screen on? Trying again…`;rerender();connect()}}
+ if(N.mode==='host')conns.forEach((v,c)=>{if(Date.now()-(v.heard||Date.now())>20000){try{c.close()}catch(e){}dropConn(c)}});
+},5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
+ if(N.mode==='client'&&!N.conn)connect();
+ if(N.mode==='client'&&N.peer&&N.peer.disconnected&&!N.peer.destroyed)try{N.peer.reconnect()}catch(e){}
+ if(N.mode==='host'&&N.peer&&N.peer.disconnected&&!N.peer.destroyed)try{N.peer.reconnect()}catch(e){}
+ if(N.mode==='host'&&hasRelay()&&!(N.relays||[]).some(c=>c.connected))hostRelay()});
+window.NET={get active(){return N.mode==='host'},screen,seatsHTML,extra,click,
+ debug:()=>({mode:N.mode,via:N.via,conn:!!N.conn,seq:N.seq,heardAgo:Date.now()-(N.heard||0),msg:N.msg,relays:(N.relays||[]).map(c=>c.connected),rconns:N.rconns?[...N.rconns.keys()]:[],conns:[...conns.values()].map(v=>({seat:v.seat,ago:Date.now()-v.heard}))})};
 boot();
 })();
