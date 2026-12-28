@@ -321,6 +321,16 @@ details summary{color:var(--navy)}
 .fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 26px)}
 .fstack .gcard{box-shadow:-3px 0 6px rgba(0,0,0,.18);border-radius:calc(3*var(--u))}
 @media(max-width:600px){.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 20px)}}
+/* your turn (online): a slow gold glow around the play area, the status box in gold, the pill in gold */
+.turn-glow{position:absolute;inset:-4px;border-radius:9px;border:3px solid var(--gold);box-shadow:0 0 28px 10px #e2b24aaa,inset 0 0 18px #e2b24a77;pointer-events:none;z-index:2;animation:fxglow 1.6s ease-in-out infinite alternate}
+@keyframes fxglow{from{opacity:.55}to{opacity:1}}
+.no-motion .turn-glow{animation:none;opacity:1}
+body.my-turn .st-turn{background:linear-gradient(#f8e3a2,#eec860);border-color:#b8902f}body.my-turn .st-turn b{font-size:22px}
+body.my-turn #net-bar{background:#9a7420;box-shadow:0 0 0 2px #e2b24a,0 0 20px #e2b24aaa}
+/* trophy pile viewer */
+.pile-modal{position:fixed;inset:0;z-index:80;background:rgba(10,16,23,.72);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
+.pile-modal>.box{max-width:900px;width:100%;cursor:default}.pile-modal h2{font-size:30px}
+.pile-modal{animation:fxin .25s ease-out}
 /* Motion switch */
 #motion{min-height:38px;padding:0 12px;font:700 13px Rubik,sans-serif;background:transparent;color:var(--cream);border:1px solid #b59d6b66;box-shadow:none}
 #motion[aria-pressed=false]{color:#a99f8a}
@@ -350,7 +360,7 @@ details summary{color:var(--navy)}
 .fx-ribbon span{background:linear-gradient(#fbf6ea,var(--parch2));color:var(--navy);font:800 clamp(22px,4vw,30px) Rubik,sans-serif;padding:10px 56px;
  border-top:3px double var(--tan);border-bottom:3px double var(--tan);clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);box-shadow:0 8px 24px rgba(0,0,0,.4)}
 @keyframes fxrib{0%{transform:translateX(-110vw)}22%,78%{transform:none}100%{transform:translateX(110vw)}}
-@media(prefers-reduced-motion:reduce){[class*=fx-]{animation:none!important}.fx-ribbon,.fx-ghost,.fx-shine{display:none}}
+@media(prefers-reduced-motion:reduce){[class*=fx-],.turn-glow,.pile-modal{animation:none!important}.fx-ribbon,.fx-ghost,.fx-shine{display:none}}
 </style>
 </head>
 <body>
@@ -765,6 +775,8 @@ const O = ()=>G.opt;
 let ME = null;
 const myTurn = ()=>ME==null||ME===G.cur;
 const viewer = ()=>G.players[ME==null||ME<0?G.cur:ME];
+const onlineMine = ()=>ME!=null&&ME>=0&&G&&!G.over&&ME===G.cur;   // online: this screen's angler is up
+let pileOpen = null;   // the angler whose trophy pile is open on this screen (only their own)
 const biome = ()=>BDEFS[G.biome];
 const gearList = p=>p.gear.map(id=>GDEF[id]);
 const SLOT_MAX = {Rod:1,Line:1,Boat:1,Accessory:3};
@@ -1340,6 +1352,7 @@ function animRender(draw){
 const app=document.getElementById('app');
 function render(){
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+ document.body.classList.toggle('my-turn',!!onlineMine());document.body.classList.toggle('no-motion',!animOK());
  animRender(()=>{app.innerHTML=view==='rules'?rulesView():view==='cards'?cardsView():(window.NET?.screen?.()??(G?(G.over?overView():playView()):setupView()))});
 }
 
@@ -1384,11 +1397,11 @@ function playView(){
  const p=P(),T=G.T,mk=G.marker!=null?G.players[G.marker]:null;
  const leaders=G.awards.map(a=>{const w=awardWinner(a);return `${esc(ADEF[a].name)} (${ADEF[a].vp} VP: ${esc(ADEF[a].text.replace(/\.$/,'').toLowerCase())})${w?` · now ${esc(w.name)}`:''}`}).join('<br>');
  const status=`<div class="status">
-  <div class="box"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${esc(p.name)}'s turn</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
+  <div class="box st-turn"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${onlineMine()?'Your turn!':ME!=null&&ME>=0?'Waiting for '+esc(p.name):esc(p.name)+'\'s turn'}</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
   <div class="box"><span class="muted small">Awards (scored at the end)</span><div class="small">${leaders}</div></div>
   <div class="box" id="st-deck"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
  </div>`;
- return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${stepsHTML()}${stageView()}</div></div>${myTurn()?handView():waitHandView()}${ME===-1?'':gearView(viewer(),ME==null||ME===G.cur?viewer().name+"'s gear":'Your gear')}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>`;
+ return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${onlineMine()?'<span class="turn-glow" aria-hidden="true"></span>':''}${stepsHTML()}${stageView()}</div></div>${myTurn()?handView():waitHandView()}${ME===-1?'':gearView(viewer(),ME==null||ME===G.cur?viewer().name+"'s gear":'Your gear')}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>${pileView()}`;
 }
 // gear rack: 1 Rod, 1 Line, 1 Boat, 3 Accessories, then gear with no slot; empty slots are outlined
 function gearView(p,title){
@@ -1399,6 +1412,12 @@ function gearView(p,title){
 // the four steps of a turn, the current one marked
 function stepsHTML(){const ph=G.phase==='snap'?'fight':G.phase,L=[['cast','Cast'],['fight','Fight'],['landed','Keep or sell'],['shop','Shop']],k=L.findIndex(x=>x[0]===ph);
  return `<div class="steps" aria-label="Turn steps">${L.map(([id,l],j)=>`<span class="${j===k?'on':j<k?'done':''}">${l}</span>`).join('<i>›</i>')}</div>`}
+// your trophy pile, opened over the table (only on your own screen, only your own pile)
+function pileView(){
+ const k=ME==null||ME<0?G.cur:ME;if(pileOpen!==k||G.over)return '';const p=G.players[k];
+ return `<div class="pile-modal" data-a="pile-close" role="dialog" aria-modal="true" aria-label="Your trophy pile"><div class="box" data-a="pile-stay"><div class="row" style="justify-content:space-between"><h2>${esc(p.name)}'s trophy pile</h2><button data-a="pile-close">Close</button></div>
+  <p class="muted">${p.pile.length} card${p.pile.length===1?'':'s'} · <b>${vpOf(p)} VP</b> so far. Awards are added at the end. Keep it secret!</p>
+  <div class="cards">${p.pile.map(id=>cardHTML(VPCARD(id),{mini:true})).join('')}</div></div></div>`}
 // online play: while someone else takes their turn, show your own hand (nothing to click)
 function waitHandView(){
  if(ME==null||ME<0)return '';
@@ -1503,8 +1522,7 @@ function sideView(){
  return `<div class="box"><h3>Trophy piles</h3><div class="pile">${G.players.map((q,i)=>`<span class="${i===G.cur?'cur':''}">${esc(q.name)}</span><b>${q.pile.length} card${q.pile.length===1?'':'s'}</b>`).join('')}</div>
    <p class="small muted" style="margin:6px 0 0">VP stays secret until the end.</p></div>
   <div class="box"><h3>Catches <span class="small muted">kept fish are public</span></h3>${G.players.map(q=>`<div class="small"><b>${esc(q.name)}:</b> ${q.pile.filter(id=>FDEF[id]).map(f=>esc(FDEF[f].name)).join(', ')||'nothing kept yet'}${q.reserved.length?` · <i>Reserved: ${q.reserved.map(r=>esc(FDEF[r.fish].name)).join(', ')}</i>`:''}${q.held.length?` · <i>Still out there: ${q.held.map(h=>esc(FDEF[h.fish].name)).join(', ')}</i>`:''}</div>`).join('')}</div>
-  <div class="box"><h3>Your trophy pile</h3>${p.pile.length?p.pile.map(id=>`<div class="small">${esc(VPCARD(id).name)} · ${VPCARD(id).vp} VP</div>`).join(''):'<p class="small muted">Empty so far.</p>'}
-</div>
+  ${ME===-1?'':`<div class="box"><h3>${ME==null?esc(p.name)+"'s trophy pile":'Your trophy pile'}</h3>${p.pile.length?`<p class="small" style="margin:4px 0 8px">${p.pile.length} card${p.pile.length===1?'':'s'} · <b>${vpOf(p)} VP</b> so far. Only you can look.</p><button data-a="pile-open">Look at your trophy pile</button>`:'<p class="small muted">Empty so far.</p>'}</div>`}
   <div class="box"><details><summary>What the numbers and keywords mean</summary>${legendHTML()}</details></div>
   <div class="box"><h3>Log</h3><div class="log">${G.log.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>
   <div class="row"><button data-a="newgame">New game</button></div>`;
@@ -1595,6 +1613,8 @@ app.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
  const a=b.dataset.a,i=b.dataset.i;
  if(b.classList.contains('gcard'))clickSrc={rect:b.getBoundingClientRect(),html:b.outerHTML};
+ if(a==='pile-stay')return;
+ if(a==='pile-open'||a==='pile-close'){pileOpen=a==='pile-open'?(ME==null||ME<0?G.cur:ME):null;render();return}
  if(window.NET?.click?.(a,i,b))return;   // online play decides who may act, and re-renders itself
  if(a==='addp'){readNames();setupNames.push(`Angler ${setupNames.length+1}`)}
  else if(a==='rmp'){readNames();setupNames.pop()}
@@ -1610,6 +1630,7 @@ app.addEventListener('click',e=>{
 });
 function route(){const h=location.hash.slice(1);view=['rules','cards'].includes(h)?h:'play';render()}
 addEventListener('hashchange',route);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pileOpen!=null){pileOpen=null;render()}});
 
 // the online build's net.js reaches the game through this (unused on one shared screen)
 window.CR={get G(){return G},set G(v){G=v},get ME(){return ME},set ME(v){ME=v},get setupNames(){return setupNames},set setupNames(v){setupNames=v},
