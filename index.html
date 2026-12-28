@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cast &amp; Reel</title>
+<meta name="claude:search" content="A playable prototype of a fishing deckbuilding card game for one to four players taking turns on one screen. Players fish lakes, rivers, coasts and bayous, fight fish by flipping cards from their own deck while line tension rises, draw from a snap deck when the line breaks, and buy better tackle. Includes a printable card sheet and the card data as CSV. Similar to deckbuilders like Dominion with a push-your-luck fight like Quacks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9f1ee,#0b2a30);--water:#0e3b43;--ink:light-dark(#10262b,#e8f1ee);--muted:light-dark(#4d6468,#9fb8b8);
+ --panel:light-dark(#ffffff,#123840);--line:light-dark(#c7d6d2,#24525a);
+ --bob:#e8452c;--gold:#f2c14e;--reel:#2f9e6b;--cast:#2b7bd6;--drag:#8a5cd6;--lure:#d6672b;--ten:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.05;margin:0}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--water);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--bob);border-color:var(--bob);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,.card:focus-visible,.gcard:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+header{background:var(--water);color:#e8f1ee;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:30px;font-weight:800}header h1 span{color:var(--bob)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:#e8f1ee;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600}
+nav a.on{background:#e8f1ee;color:var(--water)}
+main{max-width:1320px;margin:0 auto;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.watching [data-a]{pointer-events:none}.watching button[data-a]{opacity:.45}
+.muted{color:var(--muted)}.small{font-size:13px}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+.status .box{padding:10px 14px}.status b{display:block;font-family:Rubik;font-size:18px}
+.waters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.waters{grid-template-columns:minmax(0,1fr)}}
+.water{border-radius:14px;padding:12px;color:#fff;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.water h3{font-size:20px}.water i{font-size:13px;opacity:.9}
+.water button{border-color:#fff;background:rgba(255,255,255,.15);color:#fff;margin-top:auto}
+.stage{margin:16px 0;min-height:280px}.stage h2{font-size:24px;margin-bottom:6px}
+.meters{display:grid;gap:10px;margin:12px 0}
+.meter{height:26px;border-radius:13px;background:light-dark(#dfe8e6,#0b2a30);position:relative;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:13px;transition:width .25s}
+.meter span{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;font-weight:600;font-size:13px}
+.m-reel i{background:var(--reel)}.m-ten i{background:var(--bob)}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}button.card:hover,button.gcard:hover{transform:none}}
+/* cards */
+.cards{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+/* play cards: the print layout at 85% (mini 62%) of true size */
+.gcard{--u:.85mm;--f:.85pt;display:block;flex:none;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;min-height:0;border-radius:calc(3*var(--u));transition:transform .12s}
+.gcard.mini{--u:.62mm;--f:.62pt}
+@media(max-width:600px){.gcard{--u:.62mm;--f:.62pt}.gcard.mini{--u:.5mm;--f:.5pt}.cards{gap:8px}}
+button.gcard:hover:not(:disabled){transform:translateY(-4px)}
+.ptag{margin-left:auto;padding-left:calc(1.5*var(--u));color:#1d1d1d;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.card{width:170px;height:254px;border-radius:12px;border:2px solid #222;background:#fbf8f1;color:#1d1d1d;display:flex;flex-direction:column;overflow:hidden;font-size:11.5px;position:relative;flex:none}
+button.card{padding:0;font:inherit;font-size:11.5px;text-align:left;min-height:0}
+button.card:hover:not(:disabled){transform:translateY(-4px)}
+.card .hd{display:flex;justify-content:space-between;gap:4px;padding:5px 7px;font:700 13px/1.1 Rubik,sans-serif;color:#fff;background:#555}
+.card .cost{background:var(--gold);color:#1d1d1d;border-radius:8px;padding:1px 6px;flex:none}
+.card .art{height:58px;display:flex;align-items:center;justify-content:center;font-size:34px;background:#e7efe9;flex:none}
+.card .art svg{width:100%;height:100%}.card .art img{width:100%;height:100%;object-fit:cover}
+/* fixed stat slots: same place on every card */
+.bd{display:flex;flex:1;min-height:0}
+.rail{width:42px;flex:none;background:#efe8d8;border-right:1px solid #ddd3bd;display:flex;flex-direction:column;padding:4px 3px;gap:3px}
+.rail hr{border:0;border-top:1px solid #cfc3a6;margin:2px 4px;width:auto}
+.s{border-radius:7px;color:#fff;text-align:center;line-height:1;padding:3px 0 2px;height:31px;display:flex;flex-direction:column;justify-content:center}
+.s b{font:800 15px Rubik,sans-serif}.s i{font-style:normal;font-size:8px;letter-spacing:-.2px;font-weight:600;opacity:.95;margin-top:1px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.card.k-fish,.card.k-award,.card.k-spot,.card.vpwide{width:280px;height:178px}.card.k-fish.mini,.card.k-award.mini,.card.k-spot.mini,.card.vpwide.mini{width:214px;height:142px}
+.k-award .fart,.vpwide .fart{font-size:48px}.spotart{padding:10px;flex-direction:column;justify-content:space-between}.spotpic{font-size:52px;line-height:1.2}.card.mini .spotpic{font-size:38px}.spotart .plate{width:100%;height:44px}.spotart .plate b{font-size:30px}.k-fish .plate{height:27px}
+.fh{display:flex;flex:1;min-height:0}
+.fart{width:132px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;font-size:56px;padding:24px 4px 24px}
+.fside{flex:1;display:flex;flex-direction:column;gap:3px;padding:6px 7px 0;min-width:0}
+.fside .tx,.fside .fl{padding:0;font-size:10.5px;line-height:1.25}.card.mini .fside .tx,.card.mini .fside .fl{font-size:9px}
+.fart svg{width:100%;height:100%}.fart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.spotart .plate{position:relative;z-index:1}
+.cvp,.ccoin{position:absolute;top:5px;font:800 15px/1 Rubik,sans-serif;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:2px}
+.cvp{left:5px;background:#1d1d1d;color:#fff;padding:4px 8px 4px 9px;font-size:10px}.cvp b{font-size:16px}
+.ccoin{right:5px;background:var(--gold);color:#1d1d1d;padding:4px 9px;font-size:14px}
+.ftags{position:absolute;left:4px;right:4px;bottom:3px;font-size:9.5px;line-height:1.2;color:#223;text-align:center}.ftags b{font-weight:800}.card.mini .ftags{font-size:8px}
+.plate{border-radius:8px;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 8px;height:30px;flex:none}
+.plate i{font-style:normal;font-size:10px;font-weight:600}.plate b{font:800 19px Rubik,sans-serif}
+.card.mini .fart{width:96px;font-size:36px;padding-top:24px}.card.mini .plate{height:25px;padding:0 6px}.card.mini .plate b{font-size:15px}.card.mini .plate i{font-size:9px}
+.s.e{background:transparent}
+.s-cast{background:var(--cast)}.s-lure{background:var(--lure)}.s-reel{background:var(--reel)}.s-drag{background:var(--drag)}.s-tension{background:var(--ten)}.s-coin{background:var(--gold);color:#1d1d1d}
+.s-pull{background:var(--bob)}.k-fightc .hd{background:#7a2a1f}.s-dist{background:#3a5f66}.s-fight{background:var(--bob)}.s-vp{background:#1d1d1d}.s-line{background:#6b4a2b}
+.card .tx{padding:4px 7px 0;line-height:1.3;white-space:pre-line}
+.card .tx.long{font-size:10px;line-height:1.22}.card.mini .tx.long{font-size:9px}
+.card .fl{padding:3px 7px;line-height:1.3;font-style:italic;color:#5a5a5a;flex:1}
+.card .ft{padding:3px 7px;font-size:10.5px;color:#555;border-top:1px solid #ddd;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 4px}.card .ft b{margin-left:auto;text-align:right}
+.k-starter .hd{background:#7a6a4f}.k-tackle .hd{background:#2b6f8a}.k-junk .hd{background:#666}.k-gear .hd{background:#8a6a1f}
+.k-snap .hd{background:#a8232f}.k-award .hd{background:#1d1d1d}.k-day .hd{background:#a8432f}
+.k-snap{border-color:#a8232f}.k-award .art{background:#f6e7b0}
+.card.mini{width:126px;height:200px;font-size:10.5px}.card.mini .art{height:40px;font-size:24px}.card.mini .fl{display:none}
+.card.mini .s{height:26px}.card.mini .s b{font-size:13px}.card.mini .rail{width:36px}.card.mini .s i{font-size:7.5px}
+.hand{margin-top:16px}.hand h3,.side h3{font-size:18px;margin-bottom:8px}
+.side{display:flex;flex-direction:column;gap:12px}
+.pile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.pile .cur{color:var(--bob);font-weight:700}
+.legend{display:grid;gap:6px;font-size:13px}.legend div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:start}
+.legend .s{height:auto;padding:5px 0;font-size:11px;font-weight:700}
+.log{max-height:240px;overflow:auto;font-size:13px}.log div{padding:3px 0;border-bottom:1px solid var(--line)}
+.note{background:light-dark(#fff4d6,#3a3215);border-radius:10px;padding:8px 12px;margin:8px 0}
+.rules{max-width:780px}.rules h2{margin:24px 0 8px;font-size:24px}.rules li{margin:4px 0}
+details summary{cursor:pointer;font:700 18px Rubik,sans-serif;min-height:28px}
+textarea{width:100%;min-height:160px;font:12px ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.sheet h3{width:100%;font-size:20px;margin-top:14px}
+/* print cards: every size in --u (1 mm on a poker card) and every font in --f (1 pt on a poker card).
+   Mini cards scale the layout to 41/63 but keep text at 80%, so the picture box gives up the room. */
+/* print cards are poker size (63 × 88 mm): --u is 1 mm and --f is 1 pt */
+.psheet{--u:1mm;--f:1pt;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin:6px 0 18px}
+
+.pc{width:calc(63*var(--u));height:calc(88*var(--u));border-radius:calc(3*var(--u));border:calc(.35*var(--u)) solid #222;background:#fbf8f1;color:#1d1d1d;display:flex;flex-direction:column;overflow:hidden;font-family:Inter,system-ui,sans-serif;flex:none;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pc.land{width:calc(88*var(--u));height:calc(63*var(--u))}
+.phd{flex:none;height:calc(8.5*var(--u));display:flex;align-items:center;justify-content:space-between;gap:calc(1.5*var(--u));padding:0 calc(1.4*var(--u)) 0 calc(2.6*var(--u));background:#555;color:#fff;font:700 calc(10.5*var(--f))/1 Rubik,system-ui,sans-serif}
+.phd span:first-child{line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pcost{flex:none;background:var(--gold);color:#1d1d1d;border-radius:999px;min-width:calc(6.6*var(--u));height:calc(6.6*var(--u));display:grid;place-items:center;padding:0 calc(1.3*var(--u));font-size:calc(10*var(--f))}
+.pbody{flex:1;display:flex;min-height:0}
+.prail{flex:none;width:calc(13*var(--u));background:#efe8d8;border-right:calc(.3*var(--u)) solid #ddd3bd;display:flex;flex-direction:column;gap:calc(1.1*var(--u));padding:calc(1.2*var(--u))}
+.prail hr{border:0;border-top:calc(.3*var(--u)) solid #cfc3a6;margin:0 calc(1*var(--u));width:auto;flex:none}
+.ps{flex:1 1 0;min-height:0;max-height:calc(12*var(--u));border-radius:calc(1.8*var(--u));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ps b{font:800 calc(17*var(--f))/1 Rubik,system-ui,sans-serif}.ps i{font-style:normal;font-weight:700;font-size:calc(6*var(--f));margin-top:calc(.7*var(--u))}
+.ps.e{background:#e3d8bf}.ps.e i{color:#b3a37f;margin:0}   /* empty slot: shows where that number would go */
+.pmain{flex:1;display:flex;flex-direction:column;min-width:0}
+.part{flex:1 1 0;min-height:calc(20*var(--u));container-type:size;display:flex;align-items:center;justify-content:center;background:#e7efe9;position:relative;overflow:hidden}
+.pem{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:min(58cqh,58cqw);line-height:1}
+.part svg{width:100%;height:100%}.part img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* every portrait card has the same text box; a few long ones get the tall box */
+.ptxt{flex:none;height:calc(26*var(--u));display:flex;flex-direction:column;gap:calc(1.2*var(--u));padding:calc(2*var(--u)) calc(2.4*var(--u));overflow:hidden;border-top:calc(.3*var(--u)) solid #e2d9c6}
+.ptxt.tall{height:calc(36*var(--u))}
+.ptx{font-size:calc(8.5*var(--f));line-height:1.2;white-space:pre-line}
+
+.pfl{font-size:calc(7.5*var(--f));line-height:1.2;font-style:italic;color:#5a5a5a}
+.pft span:first-child{overflow:hidden;text-overflow:ellipsis}.pset{margin-left:auto;flex:none;display:flex;width:calc(3.4*var(--u));height:calc(3.4*var(--u));color:#666}.pset svg{width:100%;height:100%}
+.pft{flex:none;height:calc(4.8*var(--u));display:flex;align-items:center;padding:0 calc(2.6*var(--u));border-top:calc(.3*var(--u)) solid #ddd;font-size:calc(6.5*var(--f));color:#555;white-space:nowrap;overflow:hidden}
+/* landscape cards: picture on the left, numbers and words on the right */
+.land .part{flex:none;width:50%;min-height:0}
+.pside{flex:1;display:flex;flex-direction:column;gap:calc(1.5*var(--u));padding:calc(2*var(--u)) calc(2.2*var(--u)) calc(1.6*var(--u));min-width:0}
+.pside .ptx,.pside .pfl{padding:0}.pside .ptx{font-size:calc(8.5*var(--f))}
+.pplate{flex:none;display:flex;align-items:center;justify-content:space-between;border-radius:calc(1.8*var(--u));color:#fff;padding:0 calc(2.2*var(--u));height:calc(10.5*var(--u))}
+.pplate i{font-style:normal;font-weight:700;font-size:calc(7.5*var(--f))}.pplate b{font:800 calc(20*var(--f))/1 Rubik,system-ui,sans-serif}
+.pplate.big{height:calc(19*var(--u));flex-direction:column;justify-content:center;gap:calc(.8*var(--u))}.pplate.big b{font-size:calc(36*var(--f))}
+.pinfo{font-size:calc(7.5*var(--f));line-height:1.25;color:#223}.pinfo b{font-weight:800}
+.pvp,.pcoin{position:absolute;top:calc(2*var(--u));display:flex;align-items:baseline;gap:calc(.6*var(--u));border-radius:999px;font:800 calc(7*var(--f))/1 Rubik,system-ui,sans-serif;padding:calc(1.3*var(--u)) calc(2.3*var(--u))}
+.pvp{left:calc(2*var(--u));background:#1d1d1d;color:#fff}.pvp b{font-size:calc(15*var(--f))}
+.pcoin{right:calc(2*var(--u));background:var(--gold);color:#1d1d1d;font-size:calc(12*var(--f))}
+.k-fish .pem,.k-award .pem,.vpw .pem{padding-top:calc(6*var(--u))}
+.k-fish .part svg{width:94%;height:auto;margin-top:calc(5*var(--u))}
+.k-spot .part{padding-bottom:calc(13*var(--u))}.k-spot .pem{font-size:min(62cqh,62cqw)}
+.k-spot .pplate{position:absolute;left:calc(2.2*var(--u));right:calc(2.2*var(--u));bottom:calc(2.2*var(--u))}
+.k-spot .pside .pfl{font-size:calc(8*var(--f));color:#333}
+.k-award .part,.vpw .part{width:44%;background:#f6e7b0}
+.pc.k-starter{--kc:#7a6a4f}.pc.k-tackle{--kc:#e9dfc6}.pc.k-tackle:not(.k-biome) .phd{color:#1f2d48;text-shadow:0 calc(0.2*var(--u)) 0 rgba(255,255,255,.6)}.pc.k-junk{--kc:#666}.pc.k-gear{--kc:#a07a1c}
+.pc.k-snap{--kc:#c8642a;border-color:#c8642a}.pc.k-award{--kc:#7d4f5f}.pc.k-day{--kc:#a8432f}.pc.k-fightc{--kc:#a8402c}
+.k-award .pside,.vpw .pside{justify-content:center}.k-award .pside .ptx,.vpw .pside .ptx{font:700 calc(11*var(--f))/1.2 Rubik,system-ui,sans-serif}.k-award .pside .pfl,.vpw .pside .pfl{font-size:calc(8*var(--f))}
+.kw{font-weight:800}.kw-cast{color:#1f66c1}.kw-fight{color:#c0392b}.kw-shop{color:#9a6a00}.kw-any{color:#1d1d1d}
+.pflow{display:none}
+.psec h3{width:100%;font-size:20px;margin:14px 0 0}
+@media print{@page{margin:7mm}header,.noprint,.psec{display:none!important}body{background:#fff}main{padding:0;max-width:none}
+ .pflow{display:flex!important;flex-wrap:wrap;gap:0;margin:0}.pflow+.pflow{break-before:page}.pc{border-radius:0;border-width:.2mm;border-color:#999}}
+/* fight cards: tackle strip with only Tension showing; picture tinted by tension; short ability box */
+.fxa.t0{background:linear-gradient(180deg,#e4f1ec,#c9e2da)}.fxa.t1{background:linear-gradient(180deg,#f8efd9,#efdcae)}.fxa.t2{background:linear-gradient(180deg,#f9e2cf,#f0bf98)}.fxa.t3{background:linear-gradient(180deg,#f8d6cf,#e99a8c)}
+.card.k-fightc .art{flex:1;height:auto;font-size:52px}.card.k-fightc .fl{flex:none;padding-bottom:6px}.card.k-fightc .rail{background:#f3dcd3;border-right-color:#e2bdb0}.card.k-fightc .rail hr{visibility:hidden}
+.s.zero{background:#fff;border:1px dashed var(--ten);color:var(--ten)}
+.pc.k-fightc .prail{background:#f3dcd3;border-right-color:#e2bdb0}.prail .hid{visibility:hidden}
+.ps.zero{background:#fff;border:calc(.5*var(--u)) dashed #c0392b;color:#c0392b}
+.ptxt.fx{height:calc(16*var(--u))}
+/* ---- Fish Pool additions ---- */
+.pool{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin:6px 0 4px}
+.pslot{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.pslot .row{gap:6px}.pslot .row button,.btnsm{min-height:36px;padding:0 10px;font-size:13px}
+.pslot.online{opacity:.55}
+.pempty{width:calc(88*.85mm);height:calc(63*.85mm);border:2px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:8px}
+.pstats{display:flex;gap:calc(1.2*var(--u));flex:none}
+.pstats .ps{flex:1 1 0;height:calc(11.5*var(--u));max-height:none}
+.pc.k-biome .phd{background:#1d1d1d}
+.k-biome .part{padding-bottom:calc(13*var(--u))}.k-biome .pem{font-size:min(62cqh,62cqw)}
+.k-biome .pplate{position:absolute;left:calc(2.2*var(--u));right:calc(2.2*var(--u));bottom:calc(2.2*var(--u));background:#1d1d1d}
+.k-biome .pplate b{font-size:calc(14*var(--f));letter-spacing:calc(.6*var(--u))}
+/* biome cards: full art, title on a top fade, text in white on a dark fade across the bottom */
+.pc.k-biome .phd{position:relative;z-index:2;background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.42) 70%,rgba(0,0,0,0));text-shadow:0 calc(.3*var(--u)) calc(1*var(--u)) rgba(0,0,0,.6)}
+.k-biome .pbody{position:relative;margin-top:calc(-8.5*var(--u))}
+.k-biome .part{position:absolute;inset:0;width:auto;padding:0}
+.k-biome .pplate{z-index:3;left:auto;right:calc(2.2*var(--u));top:calc(1.2*var(--u));bottom:auto;width:auto;height:calc(6.1*var(--u));padding:0;gap:calc(1.4*var(--u));white-space:nowrap;background:none;text-shadow:0 calc(.3*var(--u)) calc(1*var(--u)) rgba(0,0,0,.6)}
+.k-biome .pplate i{font-size:calc(6*var(--f))}.k-biome .pplate b{font-size:calc(10*var(--f));letter-spacing:calc(.3*var(--u))}
+.k-biome .pside{position:absolute;z-index:1;left:0;right:0;bottom:0;width:auto;gap:0;padding:calc(6*var(--u)) calc(2.6*var(--u)) calc(2.4*var(--u));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.66) 30%,rgba(0,0,0,.86));color:#fff;text-shadow:0 calc(.2*var(--u)) calc(.8*var(--u)) rgba(0,0,0,.5)}
+.k-biome .pside .ptx{font-size:calc(7.8*var(--f));line-height:1.3;letter-spacing:.01em;color:#fff}
+.k-biome .pside .pinfo{font-size:calc(7*var(--f));line-height:1.3;letter-spacing:.01em;color:#e8e4da;margin-top:calc(1.2*var(--u))}
+.hk0{opacity:.25;filter:grayscale(1)}.k-biome .pplate .hk0{opacity:.55;filter:grayscale(1) brightness(1.8)}
+.biomes{display:flex;flex-wrap:wrap;gap:12px}
+.bpick{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.bpick .gcard{outline:4px solid transparent;outline-offset:2px;border-radius:10px}
+.bpick.on .gcard{outline-color:var(--bob)}
+.opts{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:8px 12px;align-items:center;margin:8px 0}
+.opts .row{gap:6px}.opts button{min-height:36px;padding:0 10px;font-size:13px}.opts button.on{background:var(--water);color:#fff}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+.marker{display:inline-block;background:var(--lure);color:#fff;font:800 13px Rubik,sans-serif;border-radius:999px;padding:2px 10px}
+.kwlist div{margin:3px 0;font-size:13px}
+
+/* finish (2026-12-26): banners shaded light to dark with a soft shadow onto the picture (B1);
+   number chips shaded with a thin inner ring, like stamped tokens (S2); empty slots pressed in */
+.pc{--kc:#555}
+.pc:not(.k-biome) .phd{position:relative;z-index:2;background:linear-gradient(180deg,color-mix(in srgb,var(--kc) 70%,#fff) 0%,var(--kc) 45%,color-mix(in srgb,var(--kc) 70%,#000) 100%);box-shadow:inset 0 calc(0.35*var(--u)) 0 rgba(255,255,255,.3),0 calc(0.5*var(--u)) calc(1.2*var(--u)) rgba(0,0,0,.45);letter-spacing:.02em;text-shadow:0 calc(0.3*var(--u)) calc(0.5*var(--u)) rgba(0,0,0,.5)}
+.pcost{background:radial-gradient(circle at 35% 30%,#fff1b8,#f2c14e 45%,#c99522);border:calc(0.35*var(--u)) solid #8a6420;box-shadow:0 calc(0.3*var(--u)) calc(0.6*var(--u)) rgba(0,0,0,.35);text-shadow:none}
+.pc .ps:not(.e):not(.zero),.pc .pvp,.pc .pcoin,.pc .pplate{background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%,rgba(0,0,0,.2));box-shadow:inset 0 0 0 calc(0.35*var(--u)) rgba(0,0,0,.22),inset 0 0 0 calc(0.65*var(--u)) rgba(255,255,255,.28),0 calc(0.3*var(--u)) calc(0.7*var(--u)) rgba(0,0,0,.3)}
+.pc .ps:not(.e):not(.zero) b,.pc .pvp b,.pc .pplate b{text-shadow:0 calc(0.25*var(--u)) calc(0.4*var(--u)) rgba(0,0,0,.4)}.pc .s-coin b,.pc .pcoin{text-shadow:0 calc(0.2*var(--u)) 0 rgba(255,255,255,.5)}
+.pc .ps.e{box-shadow:inset 0 calc(0.35*var(--u)) calc(0.6*var(--u)) rgba(0,0,0,.16),inset 0 calc(-0.2*var(--u)) 0 rgba(255,255,255,.5)}
+.k-biome .pplate{background-image:none!important;box-shadow:none!important}
+
+/* engraved card backs: the whole card is the picture, with rounded corners like the real cards */
+.pc.k-back.bk-img{padding:0;border:0;background:#efe6d2;border-radius:calc(3.2*var(--u));position:relative;box-shadow:0 0 0 calc(.2*var(--u)) rgba(0,0,0,.25)}.pc.k-back.bk-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+/* card backs: the deck's color with a faint wave pattern, the title, a round symbol medallion, the deck name */
+.pc.k-back{border-color:color-mix(in srgb,var(--kc) 60%,#000);padding:calc(2.2*var(--u));background:
+ radial-gradient(ellipse at 50% 45%,transparent 30%,rgba(0,0,0,.28) 100%),
+ radial-gradient(circle at 50% 100%,transparent calc(2.6*var(--u)),rgba(255,255,255,.06) calc(2.6*var(--u)),rgba(255,255,255,.06) calc(3*var(--u)),transparent calc(3*var(--u))) 0 0/calc(6*var(--u)) calc(3*var(--u)),
+ var(--kc)}
+.bk-in{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(4*var(--u));border-radius:calc(2*var(--u));box-shadow:inset 0 0 0 calc(0.35*var(--u)) rgba(0,0,0,.25),inset 0 0 0 calc(0.7*var(--u)) rgba(255,255,255,.3)}
+.bk-logo{font:800 calc(17*var(--f))/1 Rubik,system-ui,sans-serif;color:#fbf3df;letter-spacing:.03em;text-shadow:0 calc(0.4*var(--u)) calc(0.8*var(--u)) rgba(0,0,0,.5);white-space:nowrap}.bk-logo span{color:#f08a5d}
+.bk-med{width:calc(38*var(--u));height:calc(38*var(--u));border-radius:50%;display:grid;place-items:center;color:#fbf3df;background:radial-gradient(circle at 40% 32%,color-mix(in srgb,var(--kc) 70%,#fff),var(--kc) 55%,color-mix(in srgb,var(--kc) 65%,#000));box-shadow:inset 0 0 0 calc(0.5*var(--u)) rgba(0,0,0,.25),inset 0 0 0 calc(1*var(--u)) rgba(251,243,223,.55),inset 0 0 0 calc(1.6*var(--u)) rgba(0,0,0,.18),0 calc(0.6*var(--u)) calc(1.6*var(--u)) rgba(0,0,0,.45)}
+.bk-med svg{width:64%;height:64%;filter:drop-shadow(0 calc(0.3*var(--u)) calc(0.4*var(--u)) rgba(0,0,0,.45))}
+.bk-name{font:700 calc(9*var(--f))/1 Rubik,system-ui,sans-serif;color:#fbf3df;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 calc(0.3*var(--u)) calc(0.6*var(--u)) rgba(0,0,0,.5)}
+.pc.k-back.land .bk-in{gap:calc(2.6*var(--u))}.pc.k-back.land .bk-med{width:calc(31*var(--u));height:calc(31*var(--u))}
+
+/* reference card */
+.pc.k-ref{--kc:#1d1d1d}.pc.k-ref:not(.k-biome) .phd{background:#1d1d1d}
+.k-ref .pbody{flex-direction:column;gap:calc(.9*var(--u));padding:calc(1.8*var(--u)) calc(2.4*var(--u)) calc(1.6*var(--u))}
+.k-ref .ptx{font-size:calc(7.1*var(--f));line-height:1.2;white-space:normal}
+.k-ref .rf-goal{font-weight:600}
+.rf-li{display:block;padding-left:calc(2.4*var(--u));text-indent:calc(-1.6*var(--u));margin:calc(.1*var(--u)) 0}.rf-li::before{content:"• "}
+.rf-step{display:flex;gap:calc(1.6*var(--u));align-items:flex-start}
+.rf-n{flex:none;width:calc(4.4*var(--u));height:calc(4.4*var(--u));border-radius:50%;background:#1d1d1d;color:#fff;font:800 calc(7.5*var(--f))/calc(4.4*var(--u)) Rubik,system-ui,sans-serif;text-align:center;box-shadow:inset 0 0 0 calc(.35*var(--u)) rgba(255,255,255,.25)}
+.rf-sym{display:grid;grid-template-columns:auto 1fr;gap:calc(.6*var(--u)) calc(1.6*var(--u));align-items:center}
+.rf-sym .ptx{font-size:calc(6.9*var(--f))}
+.rf-chip{display:flex;align-items:center;justify-content:center;min-width:calc(13*var(--u));height:calc(3.8*var(--u));padding:0 calc(1*var(--u));border-radius:calc(1.2*var(--u));color:#fff;font:700 calc(6.6*var(--f))/1 Rubik,system-ui,sans-serif;background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%,rgba(0,0,0,.2));box-shadow:inset 0 0 0 calc(.3*var(--u)) rgba(0,0,0,.22),inset 0 0 0 calc(.55*var(--u)) rgba(255,255,255,.28)}
+.rf-chip.s-coin{color:#1d1d1d}
+.rf-copy{margin-left:auto;margin-right:calc(1.5*var(--u));font-size:calc(6*var(--f));color:#777}
+.rf-hr{border:0;border-top:calc(.3*var(--u)) solid #ddd3bd;margin:0;width:100%}
+.rf-kw{display:flex;flex-direction:column;gap:calc(.8*var(--u))}
+.rf-kw .ptx,.k-ref .rf-ph{font-size:calc(7*var(--f))}
+</style>
+</head>
+<body>
+<header>
+ <h1>Cast &amp; <span>Reel</span></h1>
+ <nav id="nav"><a href="#play">Play</a><a href="#rules">Rules</a><a href="#cards">Card sheet</a></nav>
+</header>
+<main id="app"><p>Loading the pool…</p></main>
+
+<script>
+{
+// =====================================================================
+//  FISH POOL TEST COPY of Cast & Reel (formerly Tight Lines). Proposal only: the real game is ../../index.html.
+//  Everything a simulator needs is in the DATA section below: CONFIG (numbers), OPTION_DEFS (the switches),
+//  TRAITS and KEYWORDS (wording), STARTER, TACKLE, EXTRA, GEAR, SNAP, FIGHT, AWARDS, WEATHER, BIOMES and FISH.
+//  The ENGINE below reads only these objects.
+//  art = placeholder emoji; pic = id of the painted art in ../../art/web (defaults to the card's id).
+// =====================================================================
+const CONFIG = {
+ handSize:5, baseLine:8, startHour:6,
+ lengths:{quick:8, standard:12, long:15},   // rounds; a round = every angler takes one turn
+ poolSize:{1:3, 2:3, 3:3, 4:3},             // face-up fish by player count
+ gearPerTurn:0,                              // most gear cards a player may buy in one turn (0 = no limit)
+ restockCost:1, shopBonus:1,                 // the shop never restocks for free: only the paid restock (or a buy) changes it
+ marketSize:5, gearMarketSize:3,             // shop A: separate tackle and gear rows
+ comboMarketSize:7,                          // shop B: one combined row from one shuffled shop deck
+ stand:'raffle', standCopies:0,              // Raffle Ticket pile beside the shop (0 = no Raffle Tickets)
+ awardCount:3,                               // awards face up from the start, scored at the end
+ markerStart:'first', rotateDir:1,   // rotate mode: 1 = the marker passes left (next in turn order), -1 = right
+                        // who starts with the LURE 1 marker: 'first' or 'last' in turn order
+ hungryGuard:40,                             // safety cap on reveals in one refill
+};
+
+// The switches. The setup screen builds its options panel from this list; a sim can pass any of them to newGame().
+const OPTION_DEFS = [
+ {id:'length', label:'Game length', def:'standard', choices:[['quick','Quick · 8 rounds'],['standard','Standard · 12 rounds'],['long','Long · 15 rounds']]},
+ {id:'marker', label:'LURE 1 marker', def:'off', choices:[['rotate','Start player; passes left each round'],['used','Passes when used'],['round','Passes each round'],['off','Off']]},
+ {id:'shop', label:'Shop', def:'A', choices:[['A','A · tackle row + gear row'],['B','B · one combined shop deck']]},
+ {id:'discardLure', label:'"Discard a card: Lure 1"', def:'off', choices:[['off','Off'],['once','Once per turn'],['any','Any number of times']]},
+ {id:'skittishLure', label:'Does a Lure scare Skittish fish?', def:'no', choices:[['no','No: only a cast does'],['yes','Yes: a Lure counts as a cast']]},
+ {id:'soldTo', label:'Sold fish go', def:'bottom', choices:[['box','Back to the box'],['bottom','To the bottom of the fish deck']]},
+ {id:'fishOut', label:'When the fish deck and pool are both empty', def:'end', choices:[['end','The game ends after that round'],['play','Keep playing (shop only)']]},
+];
+const OPTION_DEFAULTS = Object.fromEntries(OPTION_DEFS.map(o=>[o.id,o.def]));
+
+// What every trait means. Shown in the game's legend and as tooltips.
+const TRAITS = {
+ cast:   {label:'Cast',     desc:'Play from your hand before you cast. Add them up: every fish shows the Cast it needs.'},
+ lure:   {label:'Lure',     desc:'When you play it, you may cycle that many pool fish right away: each one swims off and a new fish is revealed. Use it before you play another card, or it is lost.'},
+ reel:   {label:'Reel',     desc:'In a fight, played from hand or flipped. When your Reel reaches the fish\'s Distance, you land it.'},
+ drag:   {label:'Drag',     desc:'In a fight, played from hand or flipped. Lowers tension by this much.'},
+ tension:{label:'Tension',  desc:'Adds this much tension. On your cards: when used in a fight, played or flipped. On Fight cards: when the fish fights.'},
+ coin:   {label:'$',        desc:'Money. Every card still in your hand at the shop pays its $.'},
+ dist:   {label:'Distance', desc:'How much Reel it takes to land this fish.'},
+ fight:  {label:'Fight',    desc:'Each time you flip a card, the fish fights: draw this many Fight cards. Each adds 0 to 3 tension. Cards played from your hand don\'t make it fight, unless the fish\'s card says so.'},
+ weight: {label:'Weight',   desc:'A fish\'s weight in pounds. Some awards go by weight.'},
+ ftype:  {label:'Type',     desc:'Panfish (small eating fish), Gamefish (prized sport fish), Roughfish (tough non-game fish like gar and bowfin), or Junk. Tags: Predator, Bottom, Pelagic (open water), Sea-run.'},
+ vp:     {label:'VP',       desc:'Victory points. At the end, add up the VP on the cards in your trophy pile.'},
+ line:   {label:'Line',     desc:'How much tension your line takes. If tension exceeds your Line, it snaps: draw a Snap card. Starts at 8.'},
+ swim:   {label:'Swims off',desc:'Put that pool fish on the bottom of the fish deck, then refill the pool.'},
+};
+const RAIL = [['cast','lure'],['reel','drag','tension'],['coin']];
+const FISH_RAIL = [['dist','fight'],['vp','coin']];
+
+// Fish keywords. A fish card shows the text of each keyword it has (field name = key). '#' = the fish's number.
+// "Swims off" = to the bottom of the fish deck, then the pool refills.
+const KEYWORDS = {
+ brawl:   {name:'Brawler',    text:'Brawler: it fights when you play cards from your hand.'},
+ wild:    {name:'Wild',       text:'Wild: you can\'t play cards from your hand while fighting it.'},
+ skittish:{name:'Skittish',   text:'Skittish: it swims off when anyone casts at another fish.'},
+ tag:     {name:'Tagged',     text:'Tagged: gain $# when you land it.'},
+ thief:   {name:'Bait Thief', text:'Bait Thief: when you cast at it, discard a card from your hand.'},
+ curious: {name:'Curious',    text:'Curious: your Lure also counts as Cast for it.'},
+ hungry:  {name:'Hungry',     text:'Hungry: when it shows up, the lightest other fish swims off.'},
+ wary:    {name:'Wary',       text:'Wary: Lure can\'t make it swim off.'},
+};
+// The base game uses only these four. The others above (Wild, Tagged, Hungry, Wary) are kept in the engine
+// for later or for expansions; no base fish has them.
+const KW_BASE = ['brawl','skittish','curious','thief'];
+
+const STARTER = [
+ {id:'castoff', name:'Cast Off',     copies:4, cast:2, reel:1, coin:1, art:'🎣', flavor:'Ten o\'clock to two o\'clock, and let it fly.'},
+ {id:'steady',  name:'Steady Reel',  copies:4, reel:2, tension:1, coin:1, art:'🌀', flavor:'Rod tip up. Keep it steady.'},
+ {id:'bobber',  name:'Bobber',       copies:1, cast:1, lure:1, coin:1, art:'🔴', flavor:'Watch it. Watch it. Watch it…'},
+];
+
+const TACKLE = [
+ {id:'spinner', name:'Spinnerbait',   cost:1, copies:3, cast:2, lure:1, reel:1, art:'✨', flavor:'Flash and thump. Bass can\'t resist.'},
+ {id:'crank',   name:'Crankbait',     cost:3, copies:3, cast:1, reel:3, art:'🐟', flavor:'Dives on the retrieve and wobbles like a hurt baitfish.'},
+ {id:'jig',     name:'Heavy Jig',     cost:2, copies:2, cast:3, reel:2, tension:1, art:'⚓', flavor:'Gets down fast and hits hard.'},
+ {id:'hookset', name:'Hook Set',      cost:2, copies:3, reel:3, coin:1, art:'🪝', flavor:'Cross its eyes!'},
+ {id:'drag',    name:'Loosen Drag',   cost:1, copies:3, cast:1, reel:1, drag:3, art:'🔧', flavor:'Let it run. It\'ll tire before the line does.'},
+ {id:'power',   name:'Power Handle',  cost:5, copies:3, reel:4, art:'💪', flavor:'A bigger handle for bigger fish.'},
+ {id:'horse',   name:'Horse It In',   cost:3, copies:3, reel:5, tension:2, art:'🐎', flavor:'No finesse. Just crank.'},
+ {id:'treble',  name:'Treble Hook',   cost:5, copies:2, reel:6, tension:3, art:'🔱', flavor:'Three points, no escape. Hard on the line.'},
+ {id:'braid',   name:'Braided Line',  cost:4, copies:2, reel:3, drag:2, art:'🧵', flavor:'No stretch, no excuses.'},
+ {id:'belt',    name:'Fighting Belt', cost:5, copies:2, reel:3, drag:3, art:'🥋', flavor:'Rest the rod butt and lean back.'},
+ {id:'finder',  name:'Fish Finder',   cost:4, copies:2, cast:4, lure:2, art:'📡', flavor:'Arches on the screen mean fish below.'},
+ {id:'guide',   name:'Local Guide',   cost:2, copies:2, cast:3, lure:1, coin:1, art:'🧭', flavor:'Knows exactly where they\'re biting. For a price.'},
+ {id:'chum',    name:'Chum Bucket',   cost:1, copies:2, cast:1, lure:3, coin:1, art:'🪣', flavor:'Smells awful. Works great.'},
+ {id:'net',     name:'Landing Net',   cost:4, copies:2, reel:1, effect:'net', art:'🥅', text:'Fight: if the fish has 4 or less Distance left, you land it.', flavor:'Scoop it before it shakes loose.'},
+ {id:'easeoff', name:'Ease Off',      cost:1, copies:2, reel:2, drag:1, effect:'easeoff', art:'🎐', text:'Fight: if tension is 6 or more, discard your 2 highest Fight cards.', flavor:'Drop the rod tip and let it breathe.'},
+ {id:'headstart',name:'Head Start',   cost:3, copies:2, reel:2, effect:'headstart', art:'🏁', text:'Fight: if tension is 2 or less, draw 2 cards.', flavor:'Gain line while it\'s still confused.'},
+ {id:'coffee',  name:'Thermos Coffee',cost:2, copies:3, draw:2, art:'☕', text:'Any time: draw 2 cards.', flavor:'Up before dawn.'},
+ {id:'hat',     name:'Lucky Hat',     cost:1, copies:2, reel:2, coin:1, effect:'hat', art:'🧢', text:'When flipped: the fish doesn\'t fight.', flavor:'Never washed. Never will be.'},
+ // Phase cards: what they do depends on when you play them.
+ {id:'eyeball', name:'Eyeball It',    cost:1, copies:2, cast:1, reel:2, onCast:'scout', art:'👁️', text:'Cast: look at the top card of the fish deck. You may put it on the bottom.', flavor:'Squint at the ripples. Nope, not that one.'},
+ {id:'feel',    name:'Feel the Bottom',cost:1, copies:2, cast:1, reel:1, drag:2, onCast:'scout', art:'🪨', text:'Cast: look at the top card of the fish deck. You may put it on the bottom.', flavor:'Tap, tap, weeds. Tap, tap, rock.'},
+ {id:'birds',   name:'Follow the Birds',cost:1,copies:2, cast:2, lure:1, onCast:'scout', art:'🐦', text:'Cast: look at the top card of the fish deck. You may put it on the bottom.', flavor:'Where the gulls dive, the bait is thick.'},
+ {id:'readwater',name:'Read the Water',cost:1, copies:2, cast:2, lure:2, onCast:'peek', art:'🌊', text:'Cast: look at the top card of your deck. You may discard it.', flavor:'A slick on the surface and nervous water. Something\'s feeding.'},
+ {id:'retie',   name:'Quick Retie',   cost:1, copies:2, reel:2, onCast:'draw1', art:'✂️', text:'Cast: draw 1 card.', flavor:'Snip, loop, pull tight. Back in the water.'},
+ {id:'patient', name:'Patient Angler',cost:3, copies:2, reel:3, drag:1, art:'🧘', flavor:'Wait for it…'},
+ {id:'strike',  name:'Strike!',       cost:3, copies:2, reel:4, tension:1, art:'⚡', flavor:'Set the hook the moment it bites.'},
+ {id:'rhythm',  name:'Rhythm Reel',   cost:1, copies:2, reel:2, onFight:'draw1', art:'🎵', text:'Fight: draw 1 card.', flavor:'Pump and wind. Pump and wind.'},
+ {id:'second',  name:'Second Wind',   cost:1, copies:2, reel:2, drag:2, art:'🌬️', flavor:'Breathe. Reset your feet. Go again.'},
+ {id:'tidy',    name:'Tidy Tackle Box',cost:1,copies:2, cast:2, reel:2, onCast:'tidy', onShop:'tidy', art:'🧹', text:'Cast or Shop: remove another card in your hand from your deck.', flavor:'Out with the rusty hooks.'},
+ {id:'tradein', name:'Trade-In',      cost:1, copies:2, reel:2, coin:1, onShop:'trade', art:'🔁', text:'Shop: remove another card in your hand from your deck. Gain $2.', flavor:'The guy at the counter gives you two bucks for it.'},
+ {id:'gearsale',name:'Gear Sale',     cost:1, copies:2, reel:2, drag:1, onShop:'gearsale', art:'🏷️', text:'Shop: gear costs $1 less this turn.', flavor:'Everything must go. Even the good stuff.'},
+ {id:'swimbait',name:'Swimbait',      cost:2, copies:2, cast:2, lure:1, reel:2, art:'🎏', flavor:'Looks like lunch, swims like lunch.'},
+ {id:'freshbait',name:'Fresh Bait',   cost:2, copies:2, cast:2, lure:2, onCast:'draw1', art:'🦗', text:'Cast: draw 1 card.', flavor:'A cup of crickets, still chirping.'},
+ {id:'popper',  name:'Topwater Popper',cost:3, copies:2, cast:3, lure:2, reel:1, art:'🫧', flavor:'Pop, pause, pop. Then the water explodes.'},
+ {id:'baitcast',name:'Baitcaster',    cost:6, copies:2, reel:4, drag:1, art:'⚙️', flavor:'Thumb on the spool and crank hard.'},
+ {id:'rodholder',name:'Rod Holder',   cost:5, copies:2, reel:3, drag:1, effect:'hat', art:'🗜️', text:'When flipped: the fish doesn\'t fight.', flavor:'Let the rod do the work for a minute.'},
+ {id:'livewell',name:'Live Bait Tank',cost:5, copies:2, cast:4, lure:3, art:'🦐', flavor:'A bubbling tank of shiners. Nothing down there can say no.'},
+ {id:'gaff',    name:'Gaff',          cost:9, copies:2, reel:3, effect:'net', reach:6, art:'🏑', text:'Fight: if the fish has 6 or less Distance left, you land it.', flavor:'For when the net is too small.'},
+ {id:'chair',   name:'Fighting Chair',cost:8, copies:2, reel:4, drag:3, art:'🪑', flavor:'Strap in. This could take a while.'},
+ {id:'ereel',   name:'Electric Reel', cost:7, copies:2, reel:7, tension:3, art:'🔋', flavor:'Push the button and hold on.'},
+ {id:'captain', name:'Charter Captain',cost:7, copies:1, cast:5, lure:2, reel:3, art:'🧑‍✈️', flavor:'Thirty years on this water. Do what the captain says.'},
+ {id:'sponsor', name:'Sponsor Cheque',cost:2, copies:2, coin:4, art:'💵', flavor:'Wear the patch, cash the cheque.'},
+ // NEW for the Fish Pool
+];
+
+const EXTRA = [
+ {id:'raffle', name:'Raffle Ticket', kind:'tackle', cost:4, copies:0, vp:1, toPile:true, art:'🎟️', text:'When you buy this, put it face up beside your trophy pile. It is worth 1 VP at the end.', flavor:'Proceeds go to the boat-launch fund.'},
+ {id:'tangle',  kind:'junk',   name:'Tangle',    copies:0, tension:2, untangle:true, art:'🪢', text:'Any time: discard another card from your hand to remove this card from your deck.', flavor:'A bird\'s nest of monofilament.'},
+];
+
+// Gear: permanent. Slots: 1 Rod, 1 Line, 1 Boat and 3 Accessories.
+// Starting gear: every angler starts with one. Not in the shop; when replaced, it goes back to the box.
+const START_GEAR = [
+ {id:'basicrod', name:'Basic Rod', slot:'Rod', cost:0, line:8, starter:true, copies:4, art:'🎣', text:'Sets your Line.', flavor:'Nothing fancy, but it gets the job done.'},
+];
+const GEAR = [
+ {id:'ultralight',name:'Ultralight Rod', slot:'Rod',  cost:3,  line:10,  lureBonus:1, art:'🪶', text:'Sets your Line.', flavor:'You feel every nibble.'},
+ {id:'graphite', name:'Graphite Rod',    slot:'Rod',  cost:2,  line:10, art:'🎋', text:'Sets your Line.', flavor:'Light, stiff, sensitive.'},
+ {id:'surfrod',  name:'Surf Rod',        slot:'Rod',  cost:3,  line:10, castBonus:1, art:'🏖️', text:'Sets your Line.', flavor:'Twelve feet of rod. Launch it past the breakers.'},
+ {id:'heavyrod', name:'Heavy Rod',       slot:'Rod',  cost:3,  line:12, art:'🦴', text:'Sets your Line.', flavor:'Built for fish that pull back.'},
+ {id:'carbon',   name:'Carbon Pro Rod',  slot:'Rod',  cost:4, line:13, art:'🏆', text:'Sets your Line.', flavor:'The one in the magazine ads.'},
+ {id:'fluoro',   name:'Fluoro Line',     slot:'Line',cost:2,  noTangle:true, lineBonus:1, art:'🪡', text:'Adds to your Line. When your line snaps, you don\'t take a Tangle.', flavor:'Invisible underwater, and tough on the rocks.'},
+ {id:'superline',name:'Superline Spool', slot:'Line', cost:3,  lineBonus:2, art:'🪢', text:'Adds to your Line.', flavor:'Thin as thread, strong as rope.'},
+ {id:'kayak',    name:'Kayak',           slot:'Boat', cost:2,  castBonus:1, art:'🛶', flavor:'Quiet. Slow. Wet.'},
+ {id:'jon',      name:'Jon Boat',        slot:'Boat', cost:4,  castBonus:2, art:'🚣', flavor:'Flat bottom, leaky rivet.'},
+ {id:'bassboat', name:'Bass Boat',       slot:'Boat', cost:6,  castBonus:2, lureBonus:1, art:'🚤', flavor:'Glitter paint and a big motor.'},
+ {id:'sportfish',name:'Sportfisher',     slot:'Boat', cost:11, castBonus:2, lureBonus:2, shopBonus:1, art:'🛥️', text:'+$1 at every shop.', flavor:'Twin diesels and a tuna tower.'},
+ {id:'shades',   name:'Polarized Shades',slot:'Accessory',cost:2, lureBonus:1, art:'🕶️', flavor:'Cut the glare and see them cruising.'},
+ {id:'depthfinder',name:'Depth Finder', slot:'Accessory',cost:4, lureBonus:2, art:'📟', flavor:'Shows the bottom, the bait, and the fish waiting below.'},
+ {id:'sonar',    name:'Side-Scan Sonar', slot:'Accessory',cost:5,lureBonus:3, art:'🛰️', flavor:'You can count the scales.'},
+ {id:'box',      name:'Tackle Box',      slot:'Accessory',  cost:2, swap:true,  art:'🧰', text:'Each turn: you may discard a card from your hand. If you do, draw a card.', flavor:'Three trays, all full.'},
+ {id:'cooler',   name:'Big Cooler',      slot:'Accessory',  cost:2,  sellBonus:2, art:'🧊', text:'Fish you sell pay $2 more.', flavor:'Keeps them fresh for the market.'},
+ {id:'patch',    name:'Sponsor Patch',   slot:'Accessory',cost:6,  shopBonus:1, art:'🎽', text:'+$1 at every shop.', flavor:'Fifty bucks a month to wear their logo.'},
+];
+
+// When your line snaps, draw the top card. None of them ruin your game.
+const SNAP = [
+ {id:'grab',    name:'Grab the Line!',     copies:2, art:'✊', choice:true, text:'You may take +4 Reel. If that reaches its Distance, you land it anyway. If you do, take a Tangle.', flavor:'Hand over hand. Worth it.'},
+ {id:'aunt',    name:'Aunt June\'s Cheque', copies:2, art:'💌', text:'The rod cracked too. Your aunt pitches in to get you a new one: gain $3 this turn.', flavor:'"Don\'t tell your mother."'},
+ {id:'tale',    name:'Tall Tale',          copies:2, art:'🗣️', vp:1, text:'Put this card in your trophy pile.', flavor:'It was THIS big. Honest.'},
+ {id:'other',   name:'Something Else Bit', copies:2, art:'❓', text:'If your Reel reaches the Distance of another fish in the pool, you land that one instead.', flavor:'Wait… the line\'s moving again.'},
+ {id:'spooked', name:'Still Out There',    copies:1, art:'👀', text:'Put the fish on top of this card. On your next turn, only you may cast at it, with Cast 1. Then it goes to the bottom of the fish deck.', flavor:'Everyone on the dock saw it jump.'},
+ {id:'oldtimer',name:'Old-Timer\'s Advice', copies:2, art:'👴', text:'Take one Tackle card costing $4 or less from the shop, free.', flavor:'"Palomar knot, kid. Always the Palomar."'},
+ {id:'holds',   name:'The Line Holds!',    copies:1, art:'🧶', choice:true, text:'If you have a card with Drag in your hand, you may discard it. If you do, discard a Fight card from this fight and keep fighting.', flavor:'The drag screams, but the knot holds.'},
+ {id:'bent',    name:'Bent Hook',          copies:1, art:'📎', text:'You may remove a card in your hand, the fight or your discard pile from your deck.', flavor:'The fish straightened it. Time to clean out the tackle box.'},
+ {id:'foundlure',name:'Found Lure',        copies:1, art:'🐠', text:'Take one Tackle card with Lure from the shop, free.', flavor:'Your line came back with somebody else\'s lure on it.'},
+ {id:'leader',  name:'Wire Leader',        copies:1, toGear:true, slot:'Accessory', lineBonus:2, art:'⛓️', text:'Goes with your gear as an Accessory. If your 3 Accessory slots are full, you may replace one.', flavor:'Lesson learned. Never again without one.'},
+ {id:'shorelunch',name:'Shore Lunch',      copies:1, art:'🍳', text:'Your next hand: you may discard a card. If you do, draw a card.', flavor:'Fry up what you caught and forget the one that got away.'},
+ {id:'cooloff', name:'Cool Off',           copies:1, extraDraw:1, art:'🧃', text:'Your next hand: draw 1 extra card.', flavor:'Feet in the water, cold drink in hand.'},
+ {id:'allin',   name:'Desperate Measures', copies:1, choice:true, art:'😬', text:'You may take +4 Reel. If that reaches its Distance, you land it anyway. If you do, discard one of your gear cards.', flavor:'You\'ll pay for this later.'},
+ {id:'knot',    name:'Knot Guide',         copies:1, toGear:true, lineBonus:1, art:'📖', text:'Goes with your gear. It doesn\'t take a gear slot.', flavor:'Page 12: the Palomar. Again.'},
+ {id:'charm',   name:'Lucky Charm',        copies:1, toGear:true, lureBonus:1, art:'🍀', text:'Goes with your gear. It doesn\'t take a gear slot.', flavor:'Grandpa\'s old lure, now on your keychain.'},
+];
+
+// How the fish fights. 24 cards: 2 at Tension 0, 13 at 1, 6 at 2, 3 at 3.
+const FIGHT = [
+ {id:'slack',   name:'Slack Line',       tension:0, art:'😮‍💨', flavor:'It rests. So do you.'},
+ {id:'sulk',    name:'Sulking',          tension:0, art:'😶', flavor:'It parks on the bottom and refuses to move.'},
+ {id:'shake',   name:'Head Shake',       tension:1, art:'〰️', flavor:'It shakes its head, trying to throw the hook.'},
+ {id:'tailslap',name:'Tail Slap',        tension:1, art:'🐟', flavor:'A wet smack at the surface.'},
+ {id:'shortrun',name:'Short Run',        tension:1, art:'➰', flavor:'A few yards of line, then it turns.'},
+ {id:'roll',    name:'Rolling',          tension:1, art:'🔄', flavor:'It rolls over, flashing silver.'},
+ {id:'bulldog', name:'Bulldogging',      tension:1, art:'🐕', flavor:'Head down, pulling like a dog on a leash.'},
+ {id:'thump',   name:'Thump, Thump',     tension:1, art:'🥁', flavor:'You can feel every beat of its tail.'},
+ {id:'weeds',   name:'Into the Weeds',   tension:1, art:'🌿', flavor:'It heads for cover. Turn its head!'},
+ {id:'broad',   name:'Broadside',        tension:1, art:'🌊', flavor:'It turns sideways and lets the current do the work.'},
+ {id:'flare',   name:'Gill Flare',       tension:1, art:'😤', flavor:'Gills wide, throwing its weight around.'},
+ {id:'tug',     name:'Testing Tug',      tension:1, art:'🪢', flavor:'A steady pull. It is testing you.'},
+ {id:'circle',  name:'Circling',         tension:1, art:'⭕', flavor:'Slow circles under the boat.'},
+ {id:'headdown',name:'Nose Down',         tension:1, art:'⬇️', flavor:'It points at the bottom and leans on the line.'},
+ {id:'splash',  name:'Big Splash',       tension:1, art:'💧', flavor:'Water everywhere, and a glimpse of something big.'},
+ {id:'run',     name:'It Runs!',         tension:2, art:'💨', flavor:'The reel screams as line peels off.'},
+ {id:'dive',    name:'Deep Dive',        tension:2, art:'🤿', flavor:'Straight for the bottom, and it isn\'t stopping.'},
+ {id:'underboat',name:'Under the Boat',  tension:2, art:'🚣', flavor:'It shoots under the hull. Keep that rod tip clear!'},
+ {id:'screamer',name:'Drag Screamer',    tension:2, art:'📢', flavor:'Zzzzzzzzzzzz.'},
+ {id:'stump',   name:'Around the Stump', tension:2, art:'🪵', flavor:'It wraps your line around something down there.'},
+ {id:'burst',   name:'Fresh Burst',      tension:2, art:'⚡', flavor:'Where did it find that much energy?'},
+ {id:'jump',    name:'Jump!',            tension:3, art:'💦', flavor:'It clears the water, shaking its head.'},
+ {id:'tailwalk',name:'Tail Walk',        tension:3, art:'🩰', flavor:'It dances across the surface on its tail.'},
+ {id:'cartwheel',name:'Cartwheel',       tension:3, art:'🤸', flavor:'Airborne, upside down and furious.'},
+];
+
+// Awards: CONFIG.awardCount are dealt face up at the start and scored at the end, from the fish in each trophy pile.
+// Ties: every tied angler scores the award. Junk and catches that aren't fish never count.
+const AWARDS = [
+ {id:'bigfish', name:'Big Fish',       vp:5, art:'📏', text:'The heaviest fish.', flavor:'Every weigh-in ends with a photo of the biggest one.'},
+ {id:'smallfry',name:'Small Fry',      vp:4, art:'🤏', text:'The lightest fish.', flavor:'Kids\' derbies give a prize for the smallest fish. So do we.'},
+ {id:'busy',    name:'Busy Day',       vp:5, art:'🧺', text:'The most fish.', flavor:'Cooler\'s full by noon.'},
+ {id:'onegood', name:'One Good Fish',  vp:4, art:'☝️', text:'The fewest fish (at least 1).', flavor:'Quality over quantity.'},
+ {id:'tough',   name:'Toughest Fight', vp:5, art:'💪', text:'The fish with the highest Fight.', flavor:'Twenty minutes, two sore arms, one great story.'},
+ {id:'easy',    name:'Easy Does It',   vp:4, art:'🛶', text:'The fish with the lowest Fight.', flavor:'Didn\'t even spill the coffee.'},
+ {id:'longhaul',name:'Long Haul',      vp:5, art:'🏹', text:'The fish with the highest Distance.', flavor:'Half the spool was out before it turned.'},
+ {id:'dockside',name:'Dockside',       vp:4, art:'⚓', text:'The fish with the lowest Distance.', flavor:'Caught it right off the dock.'},
+ {id:'longshot',name:'Long Shot',      vp:5, art:'🎯', text:'The fish with the highest Cast.', flavor:'It took every trick in the box just to reach it.'},
+ {id:'easypick',name:'Easy Pickings',  vp:4, art:'🍒', text:'The fish with the lowest Cast.', flavor:'It practically jumped in the boat.'},
+];
+
+// Weather is OFF for now (G.weather stays null). Kept here to revisit later.
+const WEATHER = [
+ {id:'clear',    name:'Clear Skies', art:'☀️', text:'No effect.'},
+ {id:'rain',     name:'Light Rain',  art:'🌧️', text:'The fish are biting. At the start of your turn, draw 1 card.'},
+ {id:'wind',     name:'Windy',       art:'💨', text:'Every fish needs 1 more Cast.'},
+ {id:'overcast', name:'Overcast',    art:'☁️', text:'Everyone has +1 Lure.'},
+ {id:'heat',     name:'Heat Wave',   art:'🥵', text:'Ice is running low. Fish sell for $2 less.'},
+];
+
+// Biomes: the players pick one per game. hooks = difficulty (1-3). rule = an optional biome rule the engine knows.
+const BIOMES = [
+ {id:'lake',  name:'Mirror Lake', hooks:1, art:'🏞️', colors:['#4fb3a9','#79a085','#163f4f'],
+  text:'Where most young anglers catch their first fish. Panfish bite right off the dock, and only a few big ones hide out deep.', flavor:'A good place to learn.'},
+ {id:'river', name:'Cold Creek',  hooks:2, art:'🌀', colors:['#5aa0c8','#6ca4b7','#1a3f6a'], 
+  text:'Fast, cold water. The fish are close, but nearly every one pulls back hard, and the trout spook at a shadow.', flavor:'Keep your line tight.'},
+ {id:'bayou', name:'Bayou',       hooks:2, art:'🐊', colors:['#8a9a4a','#757c50','#2f3a22'],
+  text:'Black water and heavy fish. The big catfish take a long time to haul in, and little thieves pick your bait clean.', flavor:'Slow water. Long hauls.'},
+ {id:'coast', name:'Salt Coast',  hooks:3, art:'🐋', colors:['#c8a65a','#557085','#0d2a5a'],
+  text:'Big water. The best fish take long casts to reach, and they run, jump and pull back. The richest catches, and the hardest.', flavor:'The tide decides everything.'},
+];
+
+// Fish: one deck of 32 per biome. band = design role (easy / mid / hard / junk), for docs and sims only: never printed.
+// Keyword fields: brawl, wild, skittish, tag:<$>, school, thief, curious, hungry (see KEYWORDS).
+// look: body colour, belly colour, pattern (bars/spots/line), or ['emoji','🥾'] for non-fish.
+const FISH = [
+ // ---------------- Mirror Lake (gentle: low Cast, low Fight, keywords that help) ----------------
+ {id:'bluegill', name:'Bluegill',        biome:'lake', band:'easy', copies:4, cast:0, dist:3,  fight:1, vp:1, coin:2, lb:0.5, type:'Panfish', tags:[], look:['#3f6f8f','#f0a04b','bars'], flavor:'For a lot of anglers, the very first fish.'},
+ {id:'perch',    name:'Yellow Perch',    biome:'lake', band:'easy', copies:4, cast:1, dist:3,  fight:0, vp:1, coin:2, lb:0.5, type:'Panfish', tags:[], look:['#c9b23a','#f3e9b0','bars'], flavor:'Where there\'s one, there\'s fifty.'},
+ {id:'pumpkinseed',name:'Pumpkinseed',   biome:'lake', band:'easy', copies:2, cast:0, dist:4,  fight:0, vp:1, coin:2, lb:0.5, type:'Panfish', tags:[], look:['#7a8a4a','#f0903a','spots'], flavor:'Painted like a stained-glass window, and just as small.'},
+ {id:'crappie',  name:'Crappie',         biome:'lake', band:'easy', copies:3, cast:2, dist:5,  fight:1, vp:2, coin:3, lb:1, type:'Panfish', tags:[], look:['#9aa5a0','#eef0ea','spots'], flavor:'Paper-thin mouth. Set the hook gently.'},
+ {id:'golden',   name:'Golden Bluegill', biome:'lake', band:'easy', copies:1, cast:1, dist:4,  fight:1, vp:2, coin:1, lb:1, type:'Panfish', tags:[], look:['#e3b521','#fff2a8','bars'], flavor:'A rare color. Somebody get a camera.'},
+ {id:'lmbass',   name:'Largemouth Bass', biome:'lake', band:'mid',  copies:3, cast:3, dist:7,  fight:1, vp:3, coin:4, curious:true, lb:4, type:'Gamefish', tags:['Predator'], look:['#4f7a3a','#e8ead0','line'], flavor:'Ambushes from cover and swallows prey half its size.'},
+ {id:'pickerel', name:'Chain Pickerel',  biome:'lake', band:'mid',  copies:2, cast:4, dist:7,  fight:1, vp:4, coin:4, lb:3, type:'Gamefish', tags:['Predator'], look:['#6a7a3a','#eef0c0','spots'], flavor:'Chain-link markings and a mouth full of needles.'},
+ {id:'smbass',   name:'Smallmouth Bass', biome:'lake', band:'mid',  copies:2, cast:4, dist:8,  fight:3, vp:5, coin:5, lb:3, type:'Gamefish', tags:['Predator'], look:['#8a6a3a','#e8dcc0','bars'], flavor:'Pound for pound, one of the hardest fighters in fresh water.'},
+ {id:'walleye',  name:'Walleye',         biome:'lake', band:'mid',  copies:2, cast:5, dist:10, fight:1, vp:4, coin:4, lb:6, type:'Gamefish', tags:['Predator'], look:['#a08a3a','#f0ead0','bars'], flavor:'Glassy eyes made for the dark. Bites best at dusk.'},
+ {id:'burbot',   name:'Burbot',          biome:'lake', band:'mid',  copies:2, cast:5, dist:12, fight:1, vp:4, coin:4, lb:8, type:'Roughfish', tags:['Bottom','Predator'], look:['#5a4a2a','#c8b890','spots'], flavor:'A freshwater cod that spawns under the ice in midwinter.'},
+ {id:'pike',     name:'Northern Pike',   biome:'lake', band:'hard', copies:1, cast:6, dist:12, fight:3, vp:7, coin:7, lb:9, type:'Gamefish', tags:['Predator'], look:['#3f5a2a','#e0e6b0','spots'], flavor:'The water wolf. Mind the teeth.'},
+ {id:'laketrout',name:'Lake Trout',      biome:'lake', band:'hard', copies:1, cast:7, dist:15, fight:1, vp:7, coin:6, lb:12, type:'Gamefish', tags:['Predator'], look:['#4a5a6a','#e0e6ea','spots'], flavor:'Grows slowly in cold, deep lakes and can live for decades.'},
+ {id:'muskie',   name:'Muskellunge',     biome:'lake', band:'hard', copies:1, cast:6, dist:14, fight:4, vp:11,coin:12, skittish:true, lb:25, type:'Gamefish', tags:['Predator'], look:['#7a8a4a','#eef0d0','bars'], flavor:'The fish of ten thousand casts.'},
+ {id:'whiskers', name:'Old Whiskers',    biome:'lake', band:'hard', copies:1, cast:5, dist:18, fight:2, vp:10,coin:6, lb:40, type:'Roughfish', tags:['Bottom'], look:['#2e2a28','#8a8078','spots'], flavor:'Locals swear it\'s older than the dam.'},
+ {id:'boot',     name:'Old Boot',        biome:'lake', band:'junk', copies:1, cast:0, dist:2,  fight:0, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🥾'], flavor:'Size eleven. Left foot.'},
+ {id:'lawnchair',name:'Lawn Chair',      biome:'lake', band:'junk', copies:1, cast:1, dist:3,  fight:0, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🪑'], flavor:'Blew off a dock in a storm. Still folds.'},
+ {id:'anchor',   name:'Lost Anchor',     biome:'lake', band:'junk', copies:1, cast:2, dist:4,  fight:1, vp:0, coin:3, lb:0, type:'Junk', tags:[], look:['emoji','⚓'], flavor:'Someone had a very bad afternoon.'},
+ // ---------------- Cold Creek (fast: Skittish trout, Brawler salmon, the Current) ----------------
+ {id:'chub',     name:'Creek Chub',      biome:'river', band:'easy', copies:4, cast:0, dist:3,  fight:1, vp:1, coin:2, lb:0.3, type:'Roughfish', tags:[], look:['#8a8a7a','#e8e0d0','line'], flavor:'Bites anything. Fights hard for about four seconds.'},
+ {id:'rockbass', name:'Rock Bass',       biome:'river', band:'easy', copies:3, cast:1, dist:3,  fight:1, vp:2, coin:2, thief:true, lb:0.5, type:'Panfish', tags:[], look:['#6a5a3a','#d8b080','spots'], flavor:'Red eyes and a big appetite. Lives under every rock.'},
+ {id:'brook',    name:'Brook Trout',     biome:'river', band:'easy', copies:3, cast:2, dist:5,  fight:1, vp:2, coin:3, lb:1, type:'Gamefish', tags:[], look:['#4a5f3a','#e86a3a','spots'], flavor:'Really a char, not a trout. Needs the coldest, cleanest water.'},
+ {id:'fallfish', name:'Fallfish',        biome:'river', band:'easy', copies:2, cast:2, dist:6,  fight:1, vp:2, coin:3, lb:1.5, type:'Roughfish', tags:[], look:['#9aa0a0','#f0f0ea','line'], flavor:'One of the biggest minnows around, and it knows it.'},
+ {id:'rainbow',  name:'Rainbow Trout',   biome:'river', band:'mid',  copies:3, cast:3, dist:5,  fight:2, vp:4, coin:5, lb:3, type:'Gamefish', tags:[], look:['#7a9a8a','#e88aa0','line'], flavor:'Leaps clear of the water when hooked.'},
+ {id:'redhorse', name:'Silver Redhorse', biome:'river', band:'mid',  copies:2, cast:3, dist:9,  fight:1, vp:4, coin:4, lb:5, type:'Roughfish', tags:['Bottom'], look:['#9aa0a0','#d0503a','line'], flavor:'A big sucker with a red tail that vacuums the creek bed.'},
+ {id:'brown',    name:'Brown Trout',     biome:'river', band:'mid',  copies:2, cast:5, dist:10, fight:1, vp:5, coin:5, skittish:true, lb:4, type:'Gamefish', tags:['Predator'], look:['#8a6a3a','#f0d090','spots'], flavor:'Wary and smart. The big ones feed at night.'},
+ {id:'steel',    name:'Steelhead',       biome:'river', band:'mid',  copies:3, cast:4, dist:6,  fight:2, vp:5, coin:6, brawl:true, lb:10, type:'Gamefish', tags:['Sea-run'], look:['#5a6f80','#e8b0c0','line'], flavor:'A rainbow trout that went to sea and came back big.'},
+ {id:'catfish',  name:'Channel Catfish', biome:'river', band:'mid',  copies:2, cast:4, dist:12, fight:1, vp:4, coin:5, curious:true, lb:8, type:'Gamefish', tags:['Bottom'], look:['#6a7078','#dfe3e6','spots'], flavor:'Covered in taste buds. Loves stink bait.'},
+ {id:'chinook',  name:'Chinook Salmon',  biome:'river', band:'hard', copies:2, cast:5, dist:7,  fight:3, vp:7, coin:8, brawl:true, lb:30, type:'Gamefish', tags:['Sea-run'], look:['#3a4a5a','#d8dde0','spots'], flavor:'Swims a thousand miles upriver to where it hatched.'},
+ {id:'flathead', name:'Flathead Catfish',biome:'river', band:'hard', copies:1, cast:4, dist:5,  fight:3, vp:6, coin:7, brawl:true, lb:45, type:'Gamefish', tags:['Bottom','Predator'], look:['#7a6a3a','#e0d0a0','spots'], flavor:'Eats live fish. Tops 100 pounds.'},
+ {id:'paddle',   name:'Paddlefish',      biome:'river', band:'hard', copies:1, cast:6, dist:16, fight:1, vp:7, coin:6, lb:40, type:'Roughfish', tags:[], look:['#5a6a78','#d8dde0','line'], flavor:'Sifts plankton with a long paddle snout. An ancient family.'},
+ {id:'sturgeon', name:'Lake Sturgeon',   biome:'river', band:'hard', copies:1, cast:6, dist:15, fight:4, vp:12,coin:10, lb:80, type:'Gamefish', tags:['Bottom'], look:['#5a5048','#cfc8bf','line'], flavor:'Can live well past a hundred years. A true river elder.'},
+ {id:'lostlure', name:'Lost Lure',       biome:'river', band:'junk', copies:1, cast:1, dist:2,  fight:0, vp:0, coin:3, lb:0, type:'Junk', tags:[], look:['emoji','🪝'], flavor:'Still has the price tag on.'},
+ {id:'branch',   name:'Snagged Branch',  biome:'river', band:'junk', copies:1, cast:0, dist:3,  fight:0, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🪵'], flavor:'It felt like a big one for about two seconds.'},
+ {id:'cart',     name:'Shopping Cart',   biome:'river', band:'junk', copies:1, cast:2, dist:4,  fight:1, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🛒'], flavor:'Wobbly front wheel, of course.'},
+ // ---------------- Bayou (slow and heavy: long calm catfish, Curious, Hungry, thieves) ----------------
+ {id:'bullhead', name:'Bullhead',        biome:'bayou', band:'easy', copies:4, cast:0, dist:2,  fight:1, vp:1, coin:2, lb:1, type:'Roughfish', tags:['Bottom'], look:['#5a4a3a','#d8c8a0','spots'], flavor:'Lives where nothing else can. Tough as an old boot.'},
+ {id:'warmouth', name:'Warmouth',        biome:'bayou', band:'easy', copies:3, cast:1, dist:3,  fight:1, vp:2, coin:2, thief:true, lb:0.5, type:'Panfish', tags:[], look:['#6a5a3a','#e0b080','bars'], flavor:'A swamp sunfish with a mouth too big for its body.'},
+ {id:'redear',   name:'Redear Sunfish',  biome:'bayou', band:'easy', copies:3, cast:1, dist:3,  fight:0, vp:1, coin:2, lb:0.5, type:'Panfish', tags:[], look:['#6a7a4a','#e0a050','bars'], flavor:'Locals call it a shellcracker: it crunches snails for lunch.'},
+ {id:'spotgar',  name:'Spotted Gar',     biome:'bayou', band:'easy', copies:2, cast:2, dist:4,  fight:2, vp:2, coin:3, lb:3, type:'Roughfish', tags:['Predator'], look:['#7a7a4a','#e8e0c0','spots'], flavor:'Gulps air at the surface. Scales like armor.'},
+ {id:'bayoubass',name:'Bayou Bass',      biome:'bayou', band:'mid',  copies:3, cast:3, dist:7,  fight:1, vp:3, coin:4, curious:true, lb:6, type:'Gamefish', tags:['Predator'], look:['#4f7a3a','#e8ead0','line'], flavor:'Same bass, muddier water, bigger attitude.'},
+ {id:'bowfin',   name:'Bowfin',          biome:'bayou', band:'mid',  copies:2, cast:3, dist:10, fight:1, vp:4, coin:4, lb:7, type:'Roughfish', tags:['Predator'], look:['#4a5a3a','#c8d0a0','line'], flavor:'Breathes air and shrugs off water that would kill other fish.'},
+ {id:'redfin',   name:'Redfin Pickerel', biome:'bayou', band:'mid',  copies:2, cast:3, dist:7,  fight:2, vp:4, coin:5, brawl:true, lb:1, type:'Gamefish', tags:['Predator'], look:['#6a7a3a','#e8d0a0','bars'], flavor:'A little pickerel with red fins and a short temper.'},
+ {id:'drum',     name:'Freshwater Drum', biome:'bayou', band:'mid',  copies:2, cast:4, dist:11, fight:1, vp:4, coin:4, lb:10, type:'Roughfish', tags:['Bottom'], look:['#8a8a78','#e8e4d8','line'], flavor:'Grunts and drums from deep in its belly when you land it.'},
+ {id:'bluecat',  name:'Blue Catfish',    biome:'bayou', band:'mid',  copies:2, cast:4, dist:16, fight:1, vp:5, coin:5, lb:20, type:'Gamefish', tags:['Bottom'], look:['#4a6a8a','#e0e8f0','line'], flavor:'The biggest catfish in North America.'},
+ {id:'bigcat',   name:'Bayou Flathead',  biome:'bayou', band:'hard', copies:2, cast:5, dist:8,  fight:2, vp:6, coin:7, brawl:true, lb:40, type:'Gamefish', tags:['Bottom','Predator'], look:['#7a6a3a','#e0d0a0','spots'], flavor:'Lurks in sunken logs, waiting.'},
+ {id:'bigblue',  name:'Big Blue Cat',    biome:'bayou', band:'hard', copies:2, cast:5, dist:20, fight:1, vp:7, coin:6, lb:60, type:'Gamefish', tags:['Bottom'], look:['#3a5a7a','#e0e8f0','line'], flavor:'Locals call it a mule. It pulls like one.'},
+ {id:'alligar',  name:'Alligator Gar',   biome:'bayou', band:'hard', copies:1, cast:6, dist:16, fight:3, vp:14,coin:12, lb:120, type:'Roughfish', tags:['Predator'], look:['#5a6a3a','#d8d8b0','spots'], flavor:'Can grow longer than you are tall.'},
+ {id:'hubcap',   name:'Rusty Hubcap',    biome:'bayou', band:'junk', copies:1, cast:0, dist:1,  fight:0, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🛞'], flavor:'Off an old pickup, maybe.'},
+ {id:'tire',     name:'Old Tire',        biome:'bayou', band:'junk', copies:1, cast:1, dist:4,  fight:1, vp:0, coin:1, lb:0, type:'Junk', tags:[], look:['emoji','🛞'], flavor:'Full of mud and one very surprised crawfish.'},
+ {id:'tacklebox',name:'Sunken Tackle Box',biome:'bayou',band:'junk', copies:1, cast:3, dist:4,  fight:1, vp:0, coin:3, lb:0, type:'Junk', tags:[], look:['emoji','🧰'], flavor:'Rusted shut. Something rattles inside.'},
+ {id:'turtle',   name:'Snapping Turtle', biome:'bayou', band:'junk', copies:1, cast:2, dist:6,  fight:3, vp:0, coin:4, lb:0, type:'Not a fish', tags:[], look:['emoji','🐢'], flavor:'It is not happy to see you.'},
+ // ---------------- Salt Coast (hard: high Cast, Wild pelagics, Brawlers, Tagged stripers) ----------------
+ {id:'mackerel', name:'Mackerel',        biome:'coast', band:'easy', copies:4, cast:1, dist:3,  fight:1, vp:1, coin:2, lb:1, type:'Panfish', tags:['Pelagic'], look:['#2a6a8a','#e8f0f0','bars'], flavor:'Where there\'s one, there\'s a school.'},
+ {id:'croaker',  name:'Croaker',         biome:'coast', band:'easy', copies:3, cast:0, dist:3,  fight:0, vp:1, coin:2, lb:1, type:'Panfish', tags:['Bottom'], look:['#b0a080','#f0e8d8','spots'], flavor:'Named for the croaking sound it makes when caught.'},
+ {id:'flounder', name:'Flounder',        biome:'coast', band:'easy', copies:2, cast:2, dist:5,  fight:1, vp:2, coin:3, lb:2, type:'Panfish', tags:['Bottom'], look:['#8a7a5a','#e8dcc0','spots'], flavor:'Both eyes on one side. Lies flat on the sand and waits.'},
+ {id:'crab',     name:'Blue Crab',       biome:'coast', band:'easy', copies:2, cast:0, dist:2,  fight:0, vp:1, coin:2, thief:true, lb:0, type:'Not a fish', tags:['Bottom'], look:['emoji','🦀'], flavor:'Hangs on to the bait and won\'t let go.'},
+ {id:'bluefish', name:'Bluefish',        biome:'coast', band:'mid',  copies:3, cast:3, dist:5,  fight:2, vp:4, coin:5, brawl:true, lb:6, type:'Gamefish', tags:['Predator'], look:['#3a6a8a','#e0eef0','line'], flavor:'Razor teeth and a bad attitude.'},
+ {id:'sheepshead',name:'Sheepshead',     biome:'coast', band:'mid',  copies:2, cast:3, dist:4,  fight:2, vp:4, coin:5, thief:true, lb:5, type:'Gamefish', tags:['Bottom'], look:['#8a8a80','#f0f0e8','bars'], flavor:'Has teeth like a person\'s. Steals bait like a pro.'},
+ {id:'redfish',  name:'Redfish',         biome:'coast', band:'mid',  copies:2, cast:4, dist:6,  fight:2, vp:5, coin:6, brawl:true, lb:8, type:'Gamefish', tags:['Bottom'], look:['#c07040','#f0d8c0','spots'], flavor:'Look for the black spot near the tail.'},
+ {id:'bonefish', name:'Bonefish',        biome:'coast', band:'mid',  copies:2, cast:4, dist:9,  fight:1, vp:5, coin:5, skittish:true, lb:6, type:'Gamefish', tags:[], look:['#b8c4c8','#eef2f2','line'], flavor:'The gray ghost of the flats. One shadow and it\'s gone.'},
+ {id:'mahi',     name:'Mahi-Mahi',       biome:'coast', band:'mid',  copies:2, cast:5, dist:8,  fight:1, vp:5, coin:5, lb:20, type:'Gamefish', tags:['Pelagic'], look:['#2a9a6a','#f0d040','spots'], flavor:'Blazes green and gold in the water.'},
+ {id:'snook',    name:'Snook',           biome:'coast', band:'hard', copies:1, cast:5, dist:6,  fight:3, vp:7, coin:8, brawl:true, lb:9, type:'Gamefish', tags:['Predator'], look:['#a0a070','#f0f0e0','line'], flavor:'Sharp gill covers that slice right through line.'},
+ {id:'striper',  name:'Striped Bass',    biome:'coast', band:'hard', copies:2, cast:5, dist:12, fight:3, vp:9, coin:6, lb:12, type:'Gamefish', tags:['Sea-run'], look:['#7a8a9a','#f0f0f0','line'], flavor:'Runs up rivers from the sea to spawn.'},
+ {id:'wahoo',    name:'Wahoo',           biome:'coast', band:'hard', copies:1, cast:6, dist:9,  fight:1, vp:6, coin:5, lb:40, type:'Gamefish', tags:['Pelagic','Predator'], look:['#2a4a8a','#d0e0f0','bars'], flavor:'One of the fastest fish in the sea. The reel screams.'},
+ {id:'amberjack',name:'Amberjack',       biome:'coast', band:'hard', copies:1, cast:6, dist:10, fight:2, vp:7, coin:6, lb:30, type:'Gamefish', tags:['Predator'], look:['#7a7a5a','#f0e0a0','line'], flavor:'The "reef donkey." Dives straight for the bottom.'},
+ {id:'tuna',     name:'Yellowfin Tuna',  biome:'coast', band:'hard', copies:1, cast:6, dist:11, fight:1, vp:7, coin:6, skittish:true, lb:70, type:'Gamefish', tags:['Pelagic'], look:['#1a3a6a','#f0e060','line'], flavor:'Built like a torpedo and never stops swimming.'},
+ {id:'marlin',   name:'Blue Marlin',     biome:'coast', band:'hard', copies:1, cast:8, dist:14, fight:1, vp:12,coin:10, lb:400, type:'Gamefish', tags:['Pelagic','Predator'], look:['#1a3a8a','#c0d8f0','bars'], flavor:'The biggest ones top a thousand pounds.'},
+ {id:'lostshades',name:'Lost Sunglasses',biome:'coast', band:'junk', copies:1, cast:0, dist:2,  fight:0, vp:0, coin:2, lb:0, type:'Junk', tags:[], look:['emoji','👓'], flavor:'Not yours, but they fit.'},
+ {id:'bottle',   name:'Message in a Bottle',biome:'coast',band:'junk',copies:2, cast:3, dist:3,  fight:0, vp:0, coin:3, lb:0, type:'Junk', tags:[], look:['emoji','🍾'], flavor:'It just says: "Nice cast."'},
+];
+// =====================================================================
+//  END OF DATA
+// =====================================================================
+
+// =====================================================================
+//  ENGINE
+// =====================================================================
+const ART_BASE = 'art/web/';   // painted art lives in the real game's folder
+const DEF = {};
+STARTER.forEach(c=>DEF[c.id]={...c,kind:'starter'});
+TACKLE.forEach(c=>DEF[c.id]={...c,kind:'tackle'});
+EXTRA.forEach(c=>DEF[c.id]={...c});
+const GDEF = Object.fromEntries([...START_GEAR,...GEAR].map(g=>[g.id,{...g,kind:'gear'}]));
+const SDEF = Object.fromEntries(SNAP.map(c=>[c.id,{...c,kind:'snap'}]));
+SNAP.filter(c=>c.toDeck||c.deck).forEach(c=>DEF[c.id]=SDEF[c.id]);   // these snap cards can be in your deck
+SNAP.filter(c=>c.toGear).forEach(c=>GDEF[c.id]=SDEF[c.id]);           // and these sit with your gear
+const ADEF = Object.fromEntries(AWARDS.map(c=>[c.id,{...c,kind:'award'}]));
+// Card backs: one per deck, a plain symbol on the deck's color (like most board games).
+// Starting cards, Tackle and Junk share the Angler's back (they shuffle together). land = landscape back.
+const BACK_ICON = {
+ hook: '<path d="M41 10C42 2 30 1 26 6S15 13 8 7" stroke-width="2"/><circle cx="21" cy="9.6" r="2.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9.4" r="2.2" fill="currentColor" stroke="none"/><circle cx="41" cy="13" r="3.6"/><path d="M41 16.6V41a13.5 13.5 0 0 1-27 0v-8l7.5 6.5"/><path d="M41 22h3M41 27h3" stroke-width="2"/>',
+ box: '<path d="M10 25L15 9h34l5 16" fill="currentColor" fill-opacity=".22"/><path d="M27 9V5h10v4"/><rect x="8" y="25" width="48" height="29" rx="3"/><path d="M8 35h48M24 25v10M40 25v10" stroke-width="2"/><circle cx="16" cy="30" r="3" stroke-width="2"/><path d="M13 30h6" stroke-width="2"/><ellipse cx="32" cy="30" rx="5" ry="2.6" stroke-width="2" fill="currentColor" fill-opacity=".22"/><path d="M45 28c2-2 6-2 7 1s-3 4-5 3" stroke-width="2"/><rect x="28" y="40" width="8" height="7" rx="1.5" fill="currentColor" fill-opacity=".22"/><path d="M14 48h8M42 48h8" stroke-width="2" stroke-opacity=".6"/>',
+ snap: '<path d="M3 42c10 0 13-9 21-9" /><path d="M24 33l3-3M24 33l4 0M24 33l2 3" stroke-width="2"/><path d="M61 22c-10 0-13 9-21 9"/><path d="M40 31l-3 3M40 31l-4 0M40 31l-2-3" stroke-width="2"/><path d="M32 17l2.6 8.4 8-3.4-5 7.2 8 5.4-9.4.6 1 9.2-5.2-7.6-5.6 7.4.8-9.2-9.4-.4 7.8-5.6-5-7.2 8 3.2z" fill="currentColor" fill-opacity=".22" stroke-width="2"/><path d="M12 14l3 4M52 50l-3-4M50 12l-2 4M14 52l2-4" stroke-width="2" stroke-opacity=".7"/>',
+ fight: '<path d="M49 21.5L61 4" stroke-width="2"/><g transform="translate(31 32) rotate(-30) scale(.74) translate(-32 -32)"><path d="M58 32C50 20 29 18 17 30C29 44 50 44 58 32z" fill="currentColor" fill-opacity=".22"/><path d="M17 30L5 20q5 11 0 22z" fill="currentColor" fill-opacity=".22"/><path d="M29 21q6-10 15 1M38 40q-2 6-9 7"/><path d="M47 24q-4 8 0 16" stroke-width="2"/><path d="M30 28q3 4 0 8M36 26q3 6 0 12M42 25q3 7 0 14" stroke-width="2" stroke-opacity=".7"/><circle cx="52" cy="29" r="2.2" fill="currentColor" stroke="none"/></g><path d="M4 54q5-5 10 0t10 0t10 0t10 0t10 0t10 0"/><path d="M12 60q5-4 10 0t10 0t10 0t10 0" stroke-width="2" stroke-opacity=".6"/><path d="M18 47q-3-5-1-9M44 49q3-4 2-8" stroke-width="2"/><circle cx="14" cy="42" r="1.6" fill="currentColor" stroke="none"/><circle cx="50" cy="44" r="1.6" fill="currentColor" stroke="none"/><circle cx="22" cy="38" r="1.2" fill="currentColor" stroke="none"/>',
+ trophy: '<path d="M22 15h20v11a10 10 0 0 1-20 0z" fill="currentColor" fill-opacity=".22"/><path d="M22 18h-5v4a6 6 0 0 0 6 6M42 18h5v4a6 6 0 0 1-6 6"/><path d="M32 36v5M26 41h12l2 5H24z"/><rect x="22" y="46" width="20" height="7" rx="1.5"/><path d="M27 49.5h10" stroke-width="2"/><path d="M24 11q8-7 16 0q-8 4-16 0zM40 11l4-3v6z" stroke-width="2" fill="currentColor" fill-opacity=".22"/><path d="M14 52C7 44 7 30 13 20M50 52C57 44 57 30 51 20" stroke-width="2"/><path d="M11 45q-5-2-5-7q5 1 5 7zM9 36q-4-3-3-8q4 2 3 8zM11 27q-3-4-1-8q3 3 1 8zM53 45q5-2 5-7q-5 1-5 7zM55 36q4-3 3-8q-4 2-3 8zM53 27q3-4 1-8q-3 3-1 8z" stroke-width="2" fill="currentColor" fill-opacity=".22"/>',
+ fish: '<path d="M58 32C50 20 29 18 17 30C29 44 50 44 58 32z" fill="currentColor" fill-opacity=".22"/><path d="M17 30L5 20q5 11 0 22z" fill="currentColor" fill-opacity=".22"/><path d="M29 21q6-10 15 1M38 40q-2 6-9 7"/><path d="M47 24q-4 8 0 16" stroke-width="2"/><path d="M30 28q3 4 0 8M36 26q3 6 0 12M42 25q3 7 0 14" stroke-width="2" stroke-opacity=".7"/><circle cx="52" cy="29" r="2.2" fill="currentColor" stroke="none"/>',
+};
+const BACKS = [
+ {id:'back_angler', name:"Angler's Deck", deck:'Starting cards, Tackle and Junk', color:'#1f5a70', icon:'hook'},
+ {id:'back_gear',   name:'Gear',          deck:'Gear',                            color:'#7a5a17', icon:'box'},
+ {id:'back_snap',   name:'Snap',          deck:'Snap deck',                       color:'#8e1d28', icon:'snap'},
+ {id:'back_fight',  name:'Fight',         deck:'Fight deck',                      color:'#6a2419', icon:'fight'},
+ {id:'back_award',  name:'Awards',        deck:'Awards',                          color:'#5a3558', icon:'trophy', land:true},
+];
+const BKDEFS = Object.fromEntries([...BACKS.map(b=>[b.id,{...b,kind:'back'}]),
+ ...BIOMES.map(b=>['back_'+b.id,{id:'back_'+b.id,name:b.name,deck:b.name+' fish deck',color:b.colors[2],icon:'fish',land:true,kind:'back'}])]);
+const WEDEF = Object.fromEntries(WEATHER.map(w=>[w.id,{...w,kind:'day'}]));
+const KW_ORDER = KW_BASE.slice();
+// Copyright line: shown on the reference card and the rules page. Put the designers' names here when known.
+const COPYRIGHT = '© 2026 Cast & Reel';
+// Reference card: one per player, printed double-sided (How to Play on one side, Quick Reference on the other).
+const REFDEFS = {
+ ref_rules:  {id:'ref_rules',  kind:'ref', name:'How to Play',     side:'rules',   copies:4},
+ ref_symbols:{id:'ref_symbols',kind:'ref', name:'Quick Reference', side:'symbols', copies:4},
+};
+const REF_SYMBOLS = [
+ ['cast','Reach a fish\'s Cast to fight it.'],
+ ['lure','Swap that many pool fish.'],
+ ['reel','Reach Distance to land it.'],
+ ['drag','Lowers tension.'],
+ ['tension','Adds tension.'],
+ ['coin','Cards left in hand pay it at the shop.'],
+ ['dist','Reel needed to land it.'],
+ ['fight','Fight cards it draws on each flip.'],
+ ['line','Tension over your Line: it snaps.'],
+ ['vp','Points in your trophy pile at the end.'],
+];
+function refBody(d){
+ if(d.side==='rules'){const C=CONFIG;
+  const step=(n,w,cls,t)=>`<div class="rf-step"><span class="rf-n">${n}</span><div class="ptx"><b class="kw ${cls}">${w}</b> ${t}</div></div>`;
+  return `<div class="ptx rf-goal">Most VP after the last round wins. On your turn:</div>
+  ${step(1,'Cast','kw-cast','Add up the Cast on the cards you play. Each pool fish shows the Cast it needs: attempt to catch one you can reach. Lure swaps that many pool fish. Or skip to the shop.')}
+  ${step(2,'Fight','kw-fight','Each time, pick one:<span class="rf-li"><b>Play a card</b> from hand: add its numbers.</span><span class="rf-li"><b>Flip</b> your top card: add its numbers, and <b class="kw kw-fight">the fish fights back</b>: draw Fight cards equal to the fish\'s Fight value and add their Tension.</span>Over your Line, it snaps: take a Tangle and a Snap card. Reach Distance to land it.')}
+  ${step(3,'Keep or sell','kw-any','Keep it for VP, or sell it for $.')}
+  ${step(4,'Shop','kw-shop',`Get $${C.shopBonus} plus your hand's $, and buy. Spaces refill at turn's end. Restock once for $${C.restockCost}. Discard all, draw ${C.handSize}.`)}
+  <hr class="rf-hr"><div class="ptx rf-ph">${kw('Cast: before you attempt a catch. Fight: while attempting to catch. Shop: after attempting to catch. Any time: whenever you like.')}</div>`;}
+ return `<div class="rf-sym">${REF_SYMBOLS.map(([k,t])=>`<span class="rf-chip s-${k}">${esc(TRAITS[k].label)}</span><span class="ptx">${esc(t)}</span>`).join('')}</div>
+  <hr class="rf-hr"><div class="rf-kw">${KW_BASE.map(k=>`<div class="ptx">${kw(KEYWORDS[k].text)}</div>`).join('')}</div>`;
+}
+const kwOf = f=>KW_ORDER.filter(k=>f[k]);                                  // keyword fields a fish has
+const kwText = (k,f)=>KEYWORDS[k].text.replace('#',f[k]);
+const fishText = f=>[...kwOf(f).map(k=>kwText(k,f)),f.text].filter(Boolean).join('\n');
+const BDEFS = Object.fromEntries(BIOMES.map(b=>[b.id,{...b,kind:'biome',color:b.colors[1]}]));
+// water = the biome id (kept so tools that read FDEF[f].water still work)
+const FDEF = Object.fromEntries(FISH.map(f=>[f.id,{...f,kind:'fish',water:f.biome,biomeName:BDEFS[f.biome].name,color:BDEFS[f.biome].color,text:fishText(f)}]));
+BIOMES.forEach(b=>{const k=new Set();FISH.filter(f=>f.biome===b.id).forEach(f=>kwOf(f).forEach(x=>k.add(x)));BDEFS[b.id].keywords=KW_ORDER.filter(x=>k.has(x))});
+const FCDEF = Object.fromEntries(FIGHT.map(c=>[c.id,{...c,kind:'fightc',copies:1,value:c.tension}]));
+const VPCARD = id=>FDEF[id]||ADEF[id]||SDEF[id]||DEF[id];   // anything that can sit in a trophy pile
+const SPOT = {};   // the Fish Pool has no fishing spots (kept empty for tools that look for it)
+const lbOf = f=>FDEF[f].lb||0;
+const isFish = f=>FDEF[f].type!=='Junk'&&FDEF[f].type!=='Not a fish';
+
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const copies = list=>list.flatMap(d=>Array(d.copies).fill(d.id));
+
+let G = null, view = 'play', setupNames = ['Angler 1','Angler 2'], setupBiome = 'lake', setupOpts = {...OPTION_DEFAULTS};
+
+const P = ()=>G.players[G.cur];
+const O = ()=>G.opt;
+// online play (net.js): this screen's seat. null = everyone shares one screen; -1 = overseer (sees everything, can't act)
+let ME = null;
+const myTurn = ()=>ME==null||ME===G.cur;
+const viewer = ()=>G.players[ME==null||ME<0?G.cur:ME];
+const biome = ()=>BDEFS[G.biome];
+const gearList = p=>p.gear.map(id=>GDEF[id]);
+const SLOT_MAX = {Rod:1,Line:1,Boat:1,Accessory:3};
+const gearOut = (p,g)=>{const same=p.gear.filter(id=>GDEF[id].slot===g.slot);return same.length<SLOT_MAX[g.slot]?null:same.length===1?same[0]:undefined};
+// gear that can pay for Desperate Measures: everything except starting gear (indexes into p.gear)
+const payGear = p=>p.gear.map((id,k)=>k).filter(k=>!(GDEF[p.gear[k]]&&GDEF[p.gear[k]].starter));
+const dropGear = id=>GDEF[id]&&GDEF[id].starter?null:SDEF[id]?G.snapDiscard.push(id):(O().shop==='B'?G.tackleDeck:G.gearDeck).unshift(id);
+const gearPrice = g=>Math.max(0,g.cost-(G.T.gearOff||0));
+const gearSum = g=>[g.line&&'Line '+g.line,g.lineBonus&&'+'+g.lineBonus+' Line',g.castBonus&&'+'+g.castBonus+' Cast',g.lureBonus&&'+'+g.lureBonus+' Lure'].filter(Boolean).join(', ')||g.text;
+const lineOf = p=>Math.max(CONFIG.baseLine,...gearList(p).map(g=>g.line||0))+gearList(p).reduce((s,g)=>s+(g.lineBonus||0),0);
+const castBonus = p=>gearList(p).reduce((s,g)=>s+(g.castBonus||0),0);
+const lureBonus = p=>gearList(p).reduce((s,g)=>s+(g.lureBonus||0),0)+(G.weather==='overcast'?1:0);
+const handSize = p=>CONFIG.handSize+gearList(p).reduce((s,g)=>s+(g.handBonus||0),0);
+const fightOf = f=>FDEF[f].fight;
+const distOf = f=>FDEF[f].dist;
+const sellOf = f=>Math.max(0,FDEF[f].coin-(G.weather==='heat'?2:0)+gearList(P()).reduce((s,g)=>s+(g.sellBonus||0),0));
+const log = m=>{G.log.push(m);if(G.log.length>250)G.log.shift()};
+// ---- the pool ----
+const poolSize = ()=>CONFIG.poolSize[Math.min(4,Math.max(1,G.players.length))]||3;
+const castNeed = f=>FDEF[f].cast+(G.weather==='wind'?1:0);       // Cast this fish needs right now
+const lureNow = ()=>Math.max(0,G.T.lure-G.T.lureUsed);             // Lure from the card just played: use it now or lose it
+const lureFree = ()=>Math.max(0,lureBonus(P())-(G.T.bonusUsed||0));   // gear and weather Lure: any time during the cast
+const lureLeft = ()=>lureNow()+lureFree();
+const lureTotal = p=>(G.T.lureSum||0)+lureBonus(p);                 // all Lure gained this cast (for Curious)
+const castNow = ()=>G.T.cast+castBonus(P());
+const reachFor = f=>castNow()+(FDEF[f].curious?lureTotal(P()):0);    // Curious: all Lure this cast counts as Cast (used or not)
+const canReach = f=>reachFor(f)>=castNeed(f);
+const hourName = r=>{const x=CONFIG.startHour+r-1;return (x%12||12)+':00 '+(x%24<12?'AM':'PM')};
+// rounds = full rotations of the table; G.cur goes 0..n-1 every round
+const turnsLeftFor = i=>(G.rounds-G.round)+(i>=G.cur?1:0);
+
+// reshuffle = true only for the hand drawn at the end of a turn (and at setup): mid-turn, an empty deck stays empty
+function draw(p,n,reshuffle){
+ for(let i=0;i<n;i++){
+  if(!p.deck.length){if(!reshuffle||!p.discard.length)return;p.deck=shuffle(p.discard);p.discard=[];log(`${p.name} shuffles their discard pile.`)}
+  p.hand.push(p.deck.pop());
+ }
+}
+function freshTurn(){return {cast:0,lure:0,lureUsed:0,lureSum:0,bonusUsed:0,played:[],flipped:[],fish:null,slot:null,fromPool:false,queue:[],school:null,thief:false,reserving:false,discLurePick:false,discLureN:0,
+ reel:0,tension:0,coin:0,spent:0,result:null,pulls:[],lastPull:[],snap:null,snapNote:'',freeMax:0,restocked:false,scout:false}}
+
+// swim off: a pool fish goes to the bottom of the fish deck (top of the deck = end of the array)
+function swimOff(i){const f=G.pool.splice(i,1)[0];if(f!=null)G.fishDeck.unshift(f);return f}
+// reveal the top fish card into the pool (it goes on the right); Hungry fish scare off the lightest other fish
+function revealOne(){
+ if(!G.fishDeck.length)return null;
+ const f=G.fishDeck.pop();G.pool.push(f);
+ if(FDEF[f].hungry){
+  let v=-1;G.pool.forEach((x,i)=>{if(i===G.pool.length-1||!isFish(x))return;if(v<0||lbOf(x)<lbOf(G.pool[v]))v=i});
+  if(v>=0){const x=swimOff(v);log(`The hungry ${FDEF[f].name} scares off the ${FDEF[x].name}.`)}
+ }
+ return f;
+}
+// refill to the pool size (one fewer while a pool fish is on the line)
+function refillPool(){let g=0;while(G.pool.length<poolSize()-G.out&&G.fishDeck.length&&g++<CONFIG.hungryGuard)revealOne()}
+// a hooked fish that gets away goes back into the pool
+function getaway(){const T=G.T;if(!T.fish)return;
+ if(T.fromPool){G.pool.splice(Math.min(T.slot??G.pool.length,G.pool.length),0,T.fish);G.out=0}else G.pool.push(T.fish);
+ T.fish=null}
+// Skittish: when anyone casts at a fish, every other Skittish pool fish swims off
+function spook(){for(let i=G.pool.length-1;i>=0;i--)if(FDEF[G.pool[i]].skittish){const x=swimOff(i);log(`The skittish ${FDEF[x].name} swims off.`)}}
+
+function newGame(names,o={}){
+ const opt={...OPTION_DEFAULTS,...setupOpts,...o};
+ const bio=o.biome||setupBiome||'lake';
+ const n=names.length;
+ G = {
+  v:'fp1', biome:bio, opt, rounds:CONFIG.lengths[opt.length]||12, round:1, turnNo:1,
+  players: names.map(nm=>({name:nm,deck:shuffle(copies(STARTER)),discard:[],hand:[],gear:START_GEAR.map(g=>g.id),held:[],reserved:[],pile:[],caught:[],snaps:0})),
+  fishDeck: shuffle(copies(FISH.filter(f=>f.biome===bio))), pool:[], box:[], out:0,
+  snapDeck: shuffle(copies(SNAP)), snapDiscard: [], fightDeck: shuffle(FIGHT.map(c=>c.id)), fightDiscard: [],
+  tackleDeck: opt.shop==='B'?shuffle([...copies(TACKLE),...GEAR.map(g=>g.id)]):shuffle(copies(TACKLE)), market: [],
+  gearDeck: opt.shop==='B'?[]:shuffle(GEAR.map(g=>g.id)), gearMarket: [],
+  awards: shuffle(AWARDS.map(x=>x.id)).slice(0,CONFIG.awardCount), awardResults:null,
+  marker: opt.marker==='off'?null:(CONFIG.markerStart==='last'?n-1:0), markerUsed:false,
+  cur:0, start:0, phase:'cast', T:freshTurn(), log:[], over:false, endNote:'',
+ };
+ G.weather=null;   // weather is off for now (WEATHER is kept for later)
+ refillMarket();
+ refillPool();
+ G.players.forEach(p=>draw(p,handSize(p),true));
+ log(`${biome().name}, ${G.rounds} rounds. Pool: ${G.pool.map(f=>FDEF[f].name).join(', ')}. Awards: ${G.awards.map(a=>ADEF[a].name).join(', ')}.`);
+}
+// ---- the shop: a bought card's space stays empty until the end of the turn; once per turn, $1 restocks it now ----
+function refillMarket(){
+ if(G.standLeft==null)G.standLeft=CONFIG.standCopies;G.market=G.market.filter(x=>x!==CONFIG.stand);
+ const size=O().shop==='B'?CONFIG.comboMarketSize:CONFIG.marketSize;
+ while(G.market.length<size&&G.tackleDeck.length)G.market.push(G.tackleDeck.pop());
+ if(G.standLeft>0)G.market.push(CONFIG.stand);
+ if(O().shop!=='B')while(G.gearMarket.length<CONFIG.gearMarketSize&&G.gearDeck.length)G.gearMarket.push(G.gearDeck.pop());
+}
+function restockMarket(){G.tackleDeck.unshift(...G.market.filter(x=>x!==CONFIG.stand));G.market=[];G.gearDeck.unshift(...G.gearMarket);G.gearMarket=[];refillMarket()}
+function canPlay(d,ph){
+ if(d.untangle&&['cast','fight','shop'].includes(ph))return true;
+ if(ph==='cast')return !!(d.cast||d.lure||d.draw||d.onCast);
+ if(ph==='fight')return !!(d.reel||d.drag||d.draw||d.effect||d.onFight);
+ if(ph==='shop')return !!(d.draw||d.onShop);
+ return false;
+}
+// can this card be played right now? (Wild fish: nothing from hand but untangling; Bait Thief: pay first)
+function canPlayNow(d){const T=G.T,ph=G.phase;if(!canPlay(d,ph))return false;
+ if(ph==='fight'&&T.fish&&!d.untangle&&(FDEF[T.fish].wild||T.thief))return false;
+ if(ph==='cast'&&d.onCast==='reserve'&&(!G.pool.length||T.reserving))return false;
+ return true}
+const fightCodes=()=>{const T=G.T;return [...T.played.map((_,j)=>j>=(T.castN||0)?'p'+j:null).filter(Boolean),...T.flipped.map((_,j)=>'f'+j)]};
+function money(){const p=P();return p.hand.reduce((s,id)=>s+(DEF[id].coin||0),0)+G.T.coin-G.T.spent}
+const priceOf = id=>{if(GDEF[id]&&!DEF[id])return gearPrice(GDEF[id]);const c=DEF[id].cost;return (G.T.freeMax&&c<=G.T.freeMax)||(G.T.freeLure&&DEF[id].lure)?0:c};
+
+function pull(n){
+ const T=G.T;let sum=0;
+ for(let k=0;k<n;k++){
+  if(!G.fightDeck.length){G.fightDeck=shuffle(G.fightDiscard);G.fightDiscard=[]}
+  if(!G.fightDeck.length)break;
+  const id=G.fightDeck.pop();G.fightDiscard.push(id);T.pulls.push(id);T.lastPull.push(id);sum+=FCDEF[id].value;
+ }
+ return sum;
+}
+function snapChance(n){
+ const T=G.T,line=lineOf(P()),room=line-T.tension;if(n<=0)return room<0?1:0;
+ let over=0;const N=600;
+ for(let r=0;r<N;r++){
+  const a=G.fightDeck.slice(),b=G.fightDiscard.slice();let sum=0;
+  for(let k=0;k<n;k++){const pool=a.length?a:b;if(!pool.length)break;const j=Math.floor(Math.random()*pool.length);sum+=FCDEF[pool.splice(j,1)[0]].value}
+  if(sum>room)over++;
+ }
+ return over/N;
+}
+const oweCodes=()=>{const p=P(),T=G.T;return [...p.hand.map((id,j)=>DEF[id].cost?j:null),...T.played.map((id,j)=>j>=(T.castN||0)&&DEF[id].cost?'p'+j:null),...T.flipped.map((id,j)=>DEF[id].cost?'f'+j:null)].filter(c=>c!=null)};
+const oweCard=c=>{const p=P(),T=G.T;return typeof c==='number'?p.hand[c]:(c[0]==='p'?T.played:T.flipped)[+c.slice(1)]};
+function oweTake(c){const p=P(),T=G.T;const id=typeof c==='number'?p.hand.splice(c,1)[0]:(c[0]==='p'?T.played:T.flipped).splice(+c.slice(1),1)[0];
+ T.owe-=DEF[id].cost||0;log(`${p.name} removes ${DEF[id].name} from their deck to pay for Desperate Measures.`)}
+function oweSettle(){const T=G.T;if(T.owe<=0){T.owe=0;return}const c=oweCodes();if(c.reduce((a,x)=>a+DEF[oweCard(x)].cost,0)<=T.owe){c.reverse().forEach(oweTake);T.owe=0}}
+function toShop(result){if(G.T.allIn){G.T.allIn=false;G.T.owe=5;oweSettle()}
+ G.T.result=result;G.phase='shop';G.T.coin+=CONFIG.shopBonus+gearList(P()).reduce((s,g)=>s+(g.shopBonus||0),0)}
+// start the fight with fish f (already taken out of wherever it was)
+// the cast is over: the cards played to cast go straight to the discard pile
+function endCast(){const p=P(),T=G.T,keep=T.played.filter(x=>DEF[x].burnsOut);p.discard.push(...T.played.filter(x=>!DEF[x].burnsOut));T.played=keep;T.castN=keep.length}
+function beginFight(f,from){
+ const p=P(),T=G.T;
+ endCast();T.fish=f;T.peek=false;T.scout=false;T.trashing=false;T.reserving=false;T.discLurePick=false;
+ G.phase='fight';
+ log(`${p.name} casts at ${from} ${FDEF[f].name} (Distance ${distOf(f)}, Fight ${fightOf(f)}).`);
+ spook();
+ refillPool();
+ if(FDEF[f].thief&&p.hand.length){T.thief=true;log(`The ${FDEF[f].name} is a bait thief: ${p.name} must discard a card.`)}
+}
+function land(){
+ const p=P(),T=G.T,d=FDEF[T.fish];
+ p.caught.push(T.fish);
+ G.phase='landed';log(`🎉 ${p.name} lands the ${d.name} (${lbOf(T.fish)} lb)!`);
+ if(d.tag){T.coin+=d.tag;log(`It was tagged: ${p.name} gains $${d.tag}.`)}
+ T.school=null;
+ if(d.school){const left=T.reel-distOf(T.fish),k=G.pool.findIndex(x=>x===T.fish&&distOf(x)<=left);if(k>=0)T.school=k}
+}
+function check(){
+ const p=P(),T=G.T;
+ if(T.tension>lineOf(p))snap();        // snap wins: over the Line is a snap, even if you also reached the fish
+ else if(T.reel>=distOf(T.fish))land();
+}
+function snap(){
+ const p=P(),T=G.T;
+ p.snaps++;
+ if(!G.snapDeck.length){G.snapDeck=shuffle(G.snapDiscard);G.snapDiscard=[]}
+ const id=G.snapDeck.pop();T.snap=id;T.snapNote='';const tangle=!gearList(p).some(g=>g.noTangle);if(tangle)p.discard.push('tangle');
+ log(`💥 SNAP! ${p.name}'s line breaks on the ${FDEF[T.fish].name}.${tangle?' A Tangle goes into their discard pile.':''} Snap card: ${SDEF[id].name}.`);
+ G.phase='snap';T.thief=false;
+ if(id==='aunt'){T.coin+=3;T.snapNote='You gain $3 this turn.';getaway()}
+ else if(id==='tale'){p.pile.push('tale');T.snapNote='Tall Tale goes into your trophy pile.';getaway();return}   // stays out of the snap discard
+ else if(id==='shorelunch'){T.shoreLunch=true;T.snapNote='On your next turn, you may discard a card from your hand and draw one.';getaway()}
+ else if(SDEF[id].extraDraw){T.extraDraw=(T.extraDraw||0)+SDEF[id].extraDraw;T.snapNote=`Your next hand has ${T.extraDraw} extra card${T.extraDraw===1?'':'s'}.`;getaway()}
+ else if(SDEF[id].toGear){getaway();const g=SDEF[id];if(!g.slot||gearOut(p,g)===null){p.gear.push(id);T.snapNote=`${g.name} goes with your gear.`;log(`${p.name} adds ${g.name} to their gear.`);return}
+  T.gearSnap=id;T.snapNote='Your 3 Accessory slots are full. Replace one, or leave it.';return}
+ else if(id==='nest'){draw(p,2);T.snapNote='You draw 2 cards.';getaway()}
+ else if(id==='bent'){T.bent=true;T.snapNote='You may remove one card in your hand, the fight or your discard pile from your deck.';getaway()}
+ else if(id==='foundlure'){T.freeLure=true;T.snapNote='At the shop, one Tackle card with Lure is free.';getaway()}
+ else if(id==='oldtimer'){T.freeMax=4;T.snapNote='At the shop, one Tackle card costing $4 or less is free.';getaway()}
+ else if(id==='spooked'){p.held.push({fish:T.fish,exp:G.turnNo+G.players.length});if(T.fromPool)G.out=0;
+  T.snapNote=`The ${FDEF[T.fish].name} sits in front of you. On your next turn, only you may cast at it, with Cast 1.`;T.fish=null;return}   // stays out of the snap discard until the fish is gone
+ else if(id==='other'){
+  const old=T.fish;let c=null;G.pool.forEach(f=>{if(c==null||distOf(f)<distOf(c))c=f});
+  if(c!=null&&distOf(c)<=T.reel){getaway();const k=G.pool.lastIndexOf(c);G.pool.splice(k,1);T.fish=c;T.fromPool=true;T.slot=k;G.out=1;G.snapDiscard.push(id);T.snap=null;
+   log(`Something else bit: a ${FDEF[c].name}! The ${FDEF[old].name} stays in the pool.`);land();return}
+  T.snapNote=c!=null?`The likeliest one was a ${FDEF[c].name} (Distance ${distOf(c)}), more than your Reel of ${T.reel}. Nothing else bit.`:'The pool is empty.';getaway();
+ }
+ G.snapDiscard.push(id);
+}
+// a catch is settled (kept or sold): the next schooling fish, or refill and go to the shop
+function afterCatch(res){const T=G.T;T.school=null;
+ if(T.queue.length){T.fish=T.queue.shift();return}
+ T.fish=null;G.out=0;refillPool();toShop(res)}
+function endRound(){
+ const ps=G.players;
+ if(O().biomeRule==='on'&&biome().rule==='current'&&G.pool.length){const x=swimOff(0);log(`The current carries the ${FDEF[x].name} off downstream.`);refillPool()}
+ if(O().marker==='round'&&G.marker!=null){G.marker=(G.marker+1)%ps.length;G.markerUsed=false}
+ if(O().marker==='rotate'){G.start=((G.start||0)+(CONFIG.rotateDir||1)+ps.length)%ps.length;G.cur=G.start;G.marker=G.start;G.markerUsed=false}
+ const fishOut=!G.pool.length&&!G.fishDeck.length;
+ G.round++;
+ if(G.round>G.rounds||(fishOut&&O().fishOut==='end')){if(fishOut&&G.round<=G.rounds)G.endNote='The fish ran out, so the game ends early.';finish();return}
+ log(`🕐 Round ${G.round} of ${G.rounds} (${hourName(G.round)}).`);
+}
+// awards: one winner each, from the fish in the trophy piles
+function awardScore(p,a){
+ const L=p.pile.filter(id=>FDEF[id]&&isFish(id));
+ if(!L.length)return null;
+ const by=k=>L.map(f=>k==='lb'?lbOf(f):FDEF[f][k]);
+ if(a==='bigfish')return Math.max(...by('lb'));
+ if(a==='smallfry')return -Math.min(...by('lb'));
+ if(a==='busy')return L.length;
+ if(a==='onegood')return -L.length;
+ if(a==='tough')return Math.max(...by('fight'));
+ if(a==='easy')return -Math.min(...by('fight'));
+ if(a==='longhaul')return Math.max(...by('dist'));
+ if(a==='dockside')return -Math.min(...by('dist'));
+ if(a==='longshot')return Math.max(...by('cast'));
+ if(a==='easypick')return -Math.min(...by('cast'));
+ return null;
+}
+const pileCount = p=>p.pile.filter(id=>!(DEF[id]&&DEF[id].toPile)&&!ADEF[id]).length;
+// every angler tied for the best score gets the award
+function awardWinners(a){
+ const c=G.players.map(p=>({p,s:awardScore(p,a)})).filter(x=>x.s!=null);
+ if(!c.length)return [];
+ const top=Math.max(...c.map(x=>x.s));return c.filter(x=>x.s===top).map(x=>x.p);
+}
+function awardWinner(a){
+ const c=G.players.map((p,i)=>({p,i,s:awardScore(p,a)})).filter(x=>x.s!=null);
+ if(!c.length)return null;
+ c.sort((x,y)=>y.s-x.s||pileCount(x.p)-pileCount(y.p)||y.i-x.i);
+ return c[0].p;
+}
+function finish(){
+ G.awardResults=G.awards.map(a=>{const ws=awardWinners(a).map(w=>G.players.indexOf(w));return {a,ws,w:ws.length?ws[0]:null}});
+ G.awardResults.forEach(r=>{if(r.ws.length){r.ws.forEach(i=>G.players[i].pile.push(r.a));log(`${r.ws.map(i=>G.players[i].name).join(' and ')} ${r.ws.length>1?'tie for':'wins'} the ${ADEF[r.a].name} award${r.ws.length>1?': each scores it':''}.`)}else log(`Nobody earned ${ADEF[r.a].name}.`)});
+ G.over=true;log('The tournament is over!');
+}
+
+// ---- actions ----
+const A = {
+ play(i){
+  const p=P(),T=G.T,id=p.hand[i],d=DEF[id],ph=G.phase;
+  if(!d||!canPlayNow(d))return;
+  if(d.untangle){if(p.hand.length<2)return;T.untangling=i;return}   // pick the card to discard next
+  p.hand.splice(i,1);T.played.push(id);
+  if(ph==='cast'){
+   T.cast+=d.cast||0;T.lure=d.lure||0;T.lureUsed=0;T.lureSum+=d.lure||0;   // a new card ends any unused Lure from the last one
+   if(d.draw)draw(p,d.draw);
+   if(d.onCast==='draw1')draw(p,1);
+   if(d.onCast==='tidy'&&p.hand.length){T.trashing=true;log(`${p.name} tidies the tackle box.`)}
+   if(d.onCast==='scout'&&G.fishDeck.length)T.scout=true;
+   if(d.onCast==='peek'){if(p.deck.length)T.peek=true}
+   if(d.onCast==='reserve')T.reserving=true;
+   log(`${p.name} plays ${d.name}.`);
+  }else if(ph==='fight'){
+   const t0=T.tension;T.lastPull=[];
+   const brawl=FDEF[T.fish].brawl?pull(fightOf(T.fish)):0;
+   T.reel+=d.reel||0;T.tension=Math.max(0,T.tension+brawl+(d.tension||0)+(d.extraPull?pull(d.extraPull):0)-(d.drag||0));
+   if(FDEF[T.fish].brawl)log(`It fights as you play: ${T.lastPull.map(x=>FCDEF[x].name+' (+'+FCDEF[x].value+')').join(', ')||'nothing'}.`);
+   else if(d.extraPull)log(`The fish fights: ${T.lastPull.map(x=>FCDEF[x].name+' (+'+FCDEF[x].value+')').join(', ')}.`);
+   if(d.draw)draw(p,d.draw);
+   if(d.onFight==='draw1')draw(p,1);
+   log(`${p.name} plays ${d.name}: reel ${T.reel}/${distOf(T.fish)}, tension ${T.tension}/${lineOf(p)}.`);
+   if(d.effect==='net'&&distOf(T.fish)-T.reel<=(d.reach||4)&&T.reel<distOf(T.fish)){T.reel=distOf(T.fish);log('Into the net!')}
+   if(d.effect==='easeoff'&&t0>=6){const top=T.pulls.slice().sort((a,b)=>FCDEF[b].value-FCDEF[a].value).slice(0,2);top.forEach(x=>{T.pulls.splice(T.pulls.indexOf(x),1);T.tension=Math.max(0,T.tension-FCDEF[x].value)});log(`Ease off: ${p.name} discards ${top.length?top.map(x=>FCDEF[x].name+' ('+FCDEF[x].value+')').join(' and '):'no Fight cards'}.`)}
+   if(d.effect==='headstart'&&t0<=2){draw(p,2);log(`Head start: ${p.name} draws 2 cards.`)}
+   check();
+  }else if(ph==='shop'){
+   if(d.draw)draw(p,d.draw);
+   if(d.onShop==='tidy'){T.trashing=true;log(`${p.name} tidies the tackle box.`)}
+   if(d.onShop==='trade'){T.trashing='trade';log(`${p.name} trades in a card.`)}
+   if(d.onShop==='gearsale'){T.gearOff=(T.gearOff||0)+1;log(`Gear sale: gear costs $${T.gearOff} less this turn.`)}
+  }
+ },
+ peekKeep(){G.T.peek=false},
+ peekToss(){const p=P();if(G.T.peek&&p.deck.length){const id=p.deck.pop();p.discard.push(id);log(`${p.name} discards ${DEF[id].name} from the top of their deck.`)}G.T.peek=false},
+ // scout cards: look at the top card of the fish deck
+ scoutKeep(){G.T.scout=false},
+ scoutBottom(){const T=G.T;if(!T.scout||!G.fishDeck.length)return;G.fishDeck.unshift(G.fishDeck.pop());log(`${P().name} puts the top fish card on the bottom of the fish deck.`);T.scout=false},
+ trash(i){const p=P(),T=G.T;if(!T.trashing||!['cast','shop'].includes(G.phase))return;const id=p.hand.splice(i,1)[0];if(id){if(T.trashing==='trade')T.coin+=2;T.trashing=false;log(`${p.name} removes ${DEF[id].name} from their deck for good.`)}},
+ trashCancel(){G.T.trashing=false},
+ untangle(x){const p=P(),T=G.T,k=T.untangling;if(k==null||x===k||typeof x!=='number')return;   // the Tangle (k) is in the hand or the fight; the card paid (x) is from the hand
+  const at=c=>typeof c==='number'?p.hand[c]:(c[0]==='p'?T.played:T.flipped)[+c.slice(1)];
+  if(typeof x!=='number'&&!(G.phase==='fight'&&fightCodes().includes(x)))return;
+  const pay=at(x);if(!pay)return;
+  const rm={h:new Set(),p:new Set(),f:new Set()};
+  [k,x].forEach(c=>{if(typeof c==='number')rm.h.add(c);else{rm[c[0]].add(+c.slice(1));const d=DEF[at(c)];T.reel=Math.max(0,T.reel-(d.reel||0));T.tension=Math.max(0,T.tension-(d.tension||0)+(d.drag||0))}});
+  p.hand=p.hand.filter((_,j)=>!rm.h.has(j));T.played=T.played.filter((_,j)=>!rm.p.has(j));T.flipped=T.flipped.filter((_,j)=>!rm.f.has(j));
+  p.discard.push(pay);T.untangling=null;
+  log(`${p.name} discards ${DEF[pay].name} to cut out a Tangle for good.`)},
+ untangleF(c){const T=G.T;if(!P().hand.length)return;if(G.phase!=='fight'||!fightCodes().includes(c))return;const id=(c[0]==='p'?T.played:T.flipped)[+c.slice(1)];if(!DEF[id].untangle)return;T.untangling=c},
+ untangleCancel(){G.T.untangling=null},
+ // ---- the pool ----
+ // spend 1 Lure: pool fish i swims off and a new one is revealed
+ lure(i){const T=G.T,p=P();if(G.phase!=='cast'||T.reserving||G.pool[i]==null||lureLeft()<1||FDEF[G.pool[i]].wary)return;
+  if(lureNow()>0)T.lureUsed++;else T.bonusUsed++;const f=swimOff(i);log(`${p.name} lures the ${FDEF[f].name} away.`);
+  if(O().skittishLure==='yes')spook();
+  refillPool()},
+ // the LURE 1 marker: +1 Lure this turn
+ marker(){const T=G.T;if(G.phase!=='cast'||O().marker==='off'||G.marker!==G.cur||G.markerUsed||T.mk)return;T.mk=true;
+  T.lure=1;T.lureUsed=0;T.lureSum+=1;log(`${P().name} uses the LURE 1 marker.`);
+  if(O().marker==='used'){G.marker=(G.cur+1)%G.players.length;log(`The LURE 1 marker passes to ${G.players[G.marker].name}.`)}else G.markerUsed=true},
+ // optional rule: discard a card from your hand for Lure 1
+ discardLure(){const T=G.T,m=O().discardLure;if(G.phase!=='cast'||m==='off'||(m==='once'&&T.discLureN>=1)||!P().hand.length)return;T.discLurePick=true},
+ discLure(i){const p=P(),T=G.T;if(!T.discLurePick||p.hand[i]==null)return;const id=p.hand.splice(i,1)[0];p.discard.push(id);T.lure=1;T.lureUsed=0;T.lureSum+=1;T.discLureN++;T.discLurePick=false;log(`${p.name} discards ${DEF[id].name} for Lure 1.`)},
+ discLureCancel(){G.T.discLurePick=false},
+ // cast at pool fish i
+ castAt(i){const T=G.T,f=G.pool[i];if(G.phase!=='cast'||f==null||T.reserving||T.discLurePick||!canReach(f))return;
+  G.pool.splice(i,1);G.out=1;T.slot=i;T.fromPool=true;beginFight(f,'the')},
+ // Reserve: after playing the card, move pool fish i onto it
+ reserveAt(i){const p=P(),T=G.T,f=G.pool[i];if(!T.reserving||f==null)return;
+  const k=T.played.lastIndexOf('reserve');if(k>=0)T.played.splice(k,1);
+  G.pool.splice(i,1);p.reserved.push({fish:f,card:'reserve',turn:G.turnNo});T.reserving=false;
+  log(`${p.name} reserves the ${FDEF[f].name}.`);refillPool()},
+ reserveCancel(){const p=P(),T=G.T;if(!T.reserving)return;const k=T.played.lastIndexOf('reserve');if(k>=0){T.played.splice(k,1);p.hand.push('reserve');T.cast-=DEF.reserve.cast||0}T.reserving=false},
+ castReserved(k){const p=P(),T=G.T,r=p.reserved[k];if(G.phase!=='cast'||!r||r.turn===G.turnNo||T.reserving||T.discLurePick||!canReach(r.fish))return;
+  p.reserved.splice(k,1);p.discard.push(r.card);T.fromPool=false;beginFight(r.fish,'their reserved')},
+ giveUp(k){const p=P(),r=p.reserved[k];if(!r||!['cast','shop'].includes(G.phase))return;
+  p.reserved.splice(k,1);p.discard.push(r.card);
+  if(O().reserveGiveUp==='pool'){G.pool.push(r.fish);log(`${p.name} gives up the reserved ${FDEF[r.fish].name}. It goes back into the pool.`)}
+  else{G.fishDeck.unshift(r.fish);log(`${p.name} gives up the reserved ${FDEF[r.fish].name}. It goes to the bottom of the fish deck.`)}},
+ // Still Out There: cast at your own held fish with Cast 1
+ held(k){const p=P(),T=G.T,h=p.held[k];if(G.phase!=='cast'||!h||castNow()<1||T.reserving||T.discLurePick)return;
+  p.held.splice(k,1);G.snapDiscard.push('spooked');T.fromPool=false;beginFight(h.fish,'the still-out-there')},
+ // Bait Thief: discard a card before the fight goes on
+ thief(i){const p=P(),T=G.T;if(!T.thief||p.hand[i]==null)return;const id=p.hand.splice(i,1)[0];p.discard.push(id);T.thief=false;log(`${p.name} loses ${DEF[id].name} to the bait thief.`)},
+ flip(){
+  const p=P(),T=G.T;if(G.phase!=='fight'||T.thief)return;
+  if(!p.deck.length){log('Your deck is empty: no cards left to flip.');return}   // no reshuffle mid-turn
+  const id=p.deck.pop(),d=DEF[id];T.flipped.push(id);T.lastPull=[];
+  T.reel+=d.reel||0;
+  const tug=(d.effect==='hat'?0:pull(fightOf(T.fish)))+(d.extraPull?pull(d.extraPull):0);
+  T.tension=Math.max(0,T.tension+tug+(d.tension||0)-(d.drag||0));
+  log(`${p.name} flips ${d.name}. The fish fights: ${T.lastPull.length?T.lastPull.map(x=>FCDEF[x].name+' (+'+FCDEF[x].value+')').join(', '):'nothing'}: reel ${T.reel}/${distOf(T.fish)}, tension ${T.tension}/${lineOf(p)}.`);
+  check();
+ },
+ cut(){const T=G.T;if(G.phase!=='fight')return;T.thief=false;log(`${P().name} cuts the line. The ${FDEF[T.fish].name} swims back into the pool.`);getaway();toShop('cut')},
+ // Schooling: land the matching pool fish too
+ schoolYes(){const p=P(),T=G.T,k=T.school;if(G.phase!=='landed'||k==null||G.pool[k]==null)return;
+  const f=G.pool.splice(k,1)[0];T.queue.push(f);T.school=null;p.caught.push(f);
+  if(FDEF[f].tag){T.coin+=FDEF[f].tag;log(`It was tagged: ${p.name} gains $${FDEF[f].tag}.`)}
+  log(`🎉 A second ${FDEF[f].name} from the school! ${p.name} lands it too.`)},
+ schoolNo(){G.T.school=null},
+ keep(){const p=P(),T=G.T;if(G.phase!=='landed'||T.school!=null)return;p.pile.push(T.fish);log(`${p.name} keeps the ${FDEF[T.fish].name}. It goes into their trophy pile.`);afterCatch('kept')},
+ sell(){const p=P(),T=G.T;if(G.phase!=='landed'||T.school!=null)return;const c=sellOf(T.fish);T.coin+=c;
+  if(O().soldTo==='bottom')G.fishDeck.unshift(T.fish);else G.box.push(T.fish);
+  log(`${p.name} sells the ${FDEF[T.fish].name} for $${c}.`);afterCatch('sold')},
+ skip(){if(G.phase!=='cast')return;const T=G.T;if(T.reserving)A.reserveCancel();T.discLurePick=false;log(`${P().name} skips fishing and heads to the shop.`);endCast();toShop('skip')},
+ // snap choices
+ snapYes(j){
+  const p=P(),T=G.T;
+  if(T.snap==='grab'){if(!T.fish||T.reel+4<distOf(T.fish))return;T.reel+=4;p.discard.push('tangle');T.snap=null;log(`${p.name} grabs the line by hand! +4 Reel lands it, and a Tangle goes into their discard pile.`);land();return}
+  else if(T.snap==='allin'){const ok=payGear(p);if(!T.fish||T.reel+4<distOf(T.fish)||!ok.length)return;
+   if(j==null||!ok.includes(+j)){j=ok[0];ok.forEach(k=>{if(gearPrice(GDEF[p.gear[k]])<gearPrice(GDEF[p.gear[j]]))j=k})}   // no pick (bots): the cheapest; never the Basic Rod
+   const old=p.gear.splice(j,1)[0];dropGear(old);T.reel+=4;T.snap=null;log(`Desperate measures! ${p.name} discards ${GDEF[old].name} and hauls it in with +4 Reel.`);land();return}
+  else if(T.snap==='holds'){const k=p.hand.findIndex(id=>DEF[id].drag);if(k<0)return;T.played.push(p.hand.splice(k,1)[0]);let b=-1;T.pulls.forEach((x,j)=>{if(b<0||FCDEF[x].value>FCDEF[T.pulls[b]].value)b=j});if(b>=0){const x=T.pulls.splice(b,1)[0];T.tension-=FCDEF[x].value;log(`${p.name} eases off the drag and tosses out ${FCDEF[x].name}. The line holds!`)}else log(`${p.name} eases off the drag. The line holds!`)}
+  else return;
+  if(!T.fish)return;
+  T.snap=null;G.phase='fight';check();
+ },
+ lunchPick(){if(P().lunch)G.T.lunchPick=true},
+ lunchCancel(){G.T.lunchPick=false},
+ lunchSwap(i){const p=P(),id=p.hand[i];if(!p.lunch||!id)return;p.hand.splice(i,1);p.discard.push(id);draw(p,1);p.lunch=false;G.T.lunchPick=false;log(`${p.name} swaps out ${DEF[id].name} and draws a card.`)},
+ snapGear(j){const p=P(),T=G.T,old=p.gear[j];if(!T.gearSnap||!old||GDEF[old].slot!=='Accessory')return;p.gear[j]=T.gearSnap;dropGear(old);log(`${p.name} swaps ${GDEF[old].name} for ${SDEF[T.gearSnap].name}.`);T.snapNote=`${SDEF[T.gearSnap].name} replaces ${GDEF[old].name}.`;T.gearSnap=null},
+ bentCodes(){const p=P(),T=G.T;return [...p.hand.map((id,j)=>'h'+j),...T.played.map((id,j)=>'p'+j),...T.flipped.map((id,j)=>'f'+j),...p.discard.map((id,j)=>'d'+j)]},
+ bent(c){const p=P(),T=G.T;if(!T.bent||typeof c!=='string')return;const arr={h:p.hand,p:T.played,f:T.flipped,d:p.discard}[c[0]],j=+c.slice(1);if(!arr||arr[j]==null)return;
+  const id=arr.splice(j,1)[0];if(c[0]==='p'&&j<(T.castN||0))T.castN--;T.bent=false;T.snapNote=`${DEF[id].name} is out of your deck.`;log(`${p.name} removes ${DEF[id].name} from their deck (Bent Hook).`)},
+ snapNo(){
+  const T=G.T;if(G.phase!=='snap')return;T.bent=false;
+  if(T.fish&&SDEF[T.snap]&&SDEF[T.snap].choice)getaway();
+  if(T.gearSnap){G.snapDiscard.push(T.gearSnap);T.gearSnap=null}
+  T.snap=null;toShop('snap');
+ },
+ pay(c){const T=G.T;if(!(T.owe>0)||!oweCodes().includes(c))return;oweTake(c);oweSettle()},
+ // buy from the tackle row (shop A) or the combined row (shop B; gear there is bought like gear)
+ buy(i){if(G.T.owe>0||G.phase!=='shop')return;const p=P(),id=G.market[i];if(id==null)return;
+  if(GDEF[id]&&!DEF[id])return buyGear('market',i);
+  const d=DEF[id],c=priceOf(id);if(money()<c)return;if(c===0&&d.cost){if(G.T.freeLure&&d.lure&&!(G.T.freeMax&&d.cost<=G.T.freeMax))G.T.freeLure=false;else G.T.freeMax=0}G.T.spent+=c;if(d.toPile){p.pile.push(id);if(id===CONFIG.stand)G.standLeft--}else p.discard.push(id);G.market.splice(i,1);log(`${p.name} ${c?'buys':'takes'} ${d.name}${c?'':' for free'}.`)},
+ gear(i,out){if(G.T.owe>0||G.phase!=='shop')return;buyGear('gearMarket',i,out)},
+ gearSwap(j){const p=P(),pk=G.T.gearPick;if(!pk)return;buyGear(pk.from,pk.i,p.gear[j])},
+ gearCancel(){G.T.gearPick=null},
+ restock(){const p=P(),T=G.T;if(T.owe>0||G.phase!=='shop')return;if(T.restocked||money()<CONFIG.restockCost)return;T.gearPick=null;T.spent+=CONFIG.restockCost;T.restocked=true;restockMarket();log(`${p.name} pays $${CONFIG.restockCost} to restock the shop.`)},
+ end(){
+  const p=P(),T=G.T;if(T.owe>0||G.phase!=='shop')return;
+  const used=[...T.played,...T.flipped],gone=used.filter(x=>DEF[x].burnsOut);
+  p.discard.push(...p.hand,...used.filter(x=>!DEF[x].burnsOut));p.hand=[];
+  gone.forEach(x=>{if(SDEF[x])G.snapDiscard.push(x)});   // a rope burn goes back to the Snap deck
+  if(gone.length)log(`${p.name} clears out ${gone.map(x=>DEF[x].name).join(' and ')}. Gone for good.`);
+  // a Still Out There fish from last turn goes to the bottom of the fish deck
+  p.held=p.held.filter(h=>{if(h.exp>G.turnNo)return true;G.fishDeck.unshift(h.fish);G.snapDiscard.push('spooked');log(`The ${FDEF[h.fish].name} on ${p.name}'s Still Out There card swims off.`);return false});
+  G.out=0;refillPool();refillMarket();   // the shop fills its empty spaces now
+  draw(p,handSize(p)+(T.extraDraw||0),true);p.lunch=!!T.shoreLunch||gearList(p).some(g=>g.swap);
+  G.T=freshTurn();G.phase='cast';G.turnNo++;
+  G.cur=(G.cur+1)%G.players.length;
+  if(G.cur===(G.start||0))endRound();
+  if(!G.over&&G.weather==='rain'){draw(P(),1);log(`Light rain: ${P().name} draws 1 card.`)}
+  if(!G.over)log(`— ${P().name}'s turn —`);
+ },
+ newgame(){G=null;view='play'},
+};
+// buy gear from G[from][i]; out = the gear it replaces when the player must choose
+const gearBuyOK=()=>!CONFIG.gearPerTurn||(G.T.gearN||0)<CONFIG.gearPerTurn;
+function buyGear(from,i,out){
+ const p=P(),arr=G[from],id=arr[i],g=GDEF[id];if(!g||money()<gearPrice(g)||!gearBuyOK())return;let old=gearOut(p,g);
+ if(old===undefined){if(!p.gear.includes(out)||GDEF[out].slot!==g.slot){G.T.gearPick={from,i};return}old=out}
+ G.T.gearPick=null;G.T.gearN=(G.T.gearN||0)+1;G.T.spent+=gearPrice(g);if(old){p.gear.splice(p.gear.indexOf(old),1);dropGear(old)}p.gear.push(id);arr.splice(i,1);log(`${p.name} buys ${g.name}${old?`, replacing ${GDEF[old].name}`:''}.`)
+}
+
+const vpOf = p=>p.pile.reduce((s,id)=>s+(VPCARD(id).vp||0),0);
+// every fish card of the biome is somewhere: deck, pool, box, trophy piles, reserved, held, or on the line
+function fishCount(){let n=G.fishDeck.length+G.pool.length+G.box.length;
+ G.players.forEach(p=>{n+=p.pile.filter(id=>FDEF[id]).length+p.reserved.length+p.held.length});
+ const T=G.T;if(T.fish!=null)n++;n+=T.queue.length;return n}
+
+// =====================================================================
+//  CARD PICTURES
+// =====================================================================
+function fishSVG(look,dist){
+ if(look[0]==='emoji')return esc(look[1]);
+ const [c,belly,pat]=look,len=Math.min(1,0.55+dist/40),w=100*len,x0=(120-w)/2-4,cy=30,h=18*len+4;
+ let stripes='';
+ if(pat==='bars')for(let i=1;i<5;i++)stripes+=`<path d="M${x0+w*i/6} ${cy-h*.8}v${h*1.4}" stroke="#0004" stroke-width="${3*len}"/>`;
+ if(pat==='spots')for(let i=0;i<7;i++)stripes+=`<circle cx="${x0+w*(.25+.08*i)}" cy="${cy-h*.35+(i%2)*h*.4}" r="${1.8*len+.6}" fill="#0005"/>`;
+ if(pat==='line')stripes=`<path d="M${x0+w*.15} ${cy}H${x0+w*.8}" stroke="#e46a8a" stroke-width="${3*len}" opacity=".8"/>`;
+ return `<svg viewBox="0 0 120 60"><path d="M${x0+w*.82} ${cy}l${22*len} -${h} v${h*2}z" fill="${c}"/><ellipse cx="${x0+w*.45}" cy="${cy}" rx="${w*.45}" ry="${h}" fill="${c}"/><ellipse cx="${x0+w*.45}" cy="${cy+h*.45}" rx="${w*.36}" ry="${h*.45}" fill="${belly}" opacity=".85"/>${stripes}<circle cx="${x0+w*.13}" cy="${cy-h*.2}" r="${2.2*len+1}" fill="#fff"/><circle cx="${x0+w*.12}" cy="${cy-h*.2}" r="${1.2*len+.5}" fill="#111"/></svg>`;
+}
+// Painted card art: ids listed here show ART_BASE/<id>.webp (a card's pic field can point at another id).
+const ART_IDS=new Set(["basicrod","back_angler","back_gear","back_award","back_snap","back_fight","back_lake","back_river","back_bayou","back_coast","alligar","easypick","longshot","allin","amberjack","anchor","aunt","baitcast","bassboat","bayou","bayou1","bayou2","bayou3","bayoubass","belt","bent","bigblue","bigcat","bigfish","birds","bluecat","bluefish","bluegill","bobber","bonefish","boot","bottle","bowfin","box","braid","branch","broad","brook","brown","bulldog","bullhead","burbot","burst","busy","captain","carbon","cart","cartwheel","castoff","catfish","chair","charm","chinook","chub","chum","circle","clear","coast","coast1","coast2","coast3","coffee","cooler","cooloff","crab","crank","crappie","croaker","depthfinder","dive","dockside","drag","drum","easeoff","easy","ereel","eyeball","fallfish","feel","finder","flare","flathead","flounder","fluoro","foundlure","freshbait","gaff","gearsale","golden","grab","graphite","guide","hat","headdown","headstart","heat","heavyrod","holds","hookset","horse","hubcap","jig","jon","jump","kayak","knot","lake","lake1","lake2","lake3","laketrout","lawnchair","leader","livewell","lmbass","longhaul","lostlure","lostshades","mackerel","mahi","marlin","mixed","muskie","nest","net","oldtimer","onegood","other","overcast","paddle","patch","patient","perch","pickerel","pike","popper","power","pumpkinseed","raffle","rain","rainbow","readwater","redear","redfin","redfish","redhorse","retie","rhythm","river","river1","river2","river3","rockbass","rodholder","roll","run","screamer","second","shades","shake","sheepshead","shorelunch","shortrun","slack","smallfry","smbass","snook","sonar","spinner","splash","sponsor","spooked","sportfish","spotgar","steady","steel","strike","striper","stump","sturgeon","sulk","superline","surfrod","swimbait","tacklebox","tailslap","tailwalk","tale","tangle","thump","tidy","tire","tough","tradein","treble","tug","tuna","turtle","ultralight","underboat","wahoo","walleye","warmouth","weeds","whiskers","wind"]);
+const imgOf=d=>d.img||(ART_IDS.has(d.pic||d.id)?`${ART_BASE}${d.pic||d.id}.webp`:'');
+function art(d){
+ if(imgOf(d))return `<img src="${esc(imgOf(d))}" alt=""${d.imgFit?` style="transform:${esc(d.imgFit)}"`:''}>`;
+ if(d.kind==='fish')return fishSVG(d.look,d.dist);
+ return esc(d.art||'');
+}
+// phase words and fish keywords in card text get their colour
+const KW_NAMES = Object.values(KEYWORDS).map(k=>k.name).filter(n=>n!=='Brawler');
+const KW_RE = new RegExp('^('+KW_NAMES.map(n=>n.replace(/ /g,'\\s')).join('|')+'):','gm');
+const kw=t=>esc(t).replace(/\bBrawler: it fights\b/g,`<b class="kw kw-any">Brawler:</b> it <b class="kw kw-fight">fights</b>`).replace(KW_RE,(m,n)=>`<b class="kw kw-any">${n}:</b>`).replace(/\b(?:(Cast|Fight|Shop) or )?(Cast|Fight|Shop|Any time):/g,(m,a,w)=>(a?`<b class="kw kw-${a.toLowerCase()}">${a}</b> or `:'')+`<b class="kw kw-${w.split(' ')[0].toLowerCase()}">${w}:</b>`);
+function cardHTML(d,o={}){
+ const tag=o.button?'button':'div';
+ return `<${tag} class="gcard${o.mini?' mini':''}" ${o.button?`data-a="${o.button}" data-i="${o.i??''}" ${o.disabled?'disabled':''}`:''}>${printCard(d,o)}</${tag}>`;
+}
+const hooksHTML=h=>'🪝'.repeat(h)+`<span class="hk0">${'🪝'.repeat(3-h)}</span>`;
+
+// =====================================================================
+//  PRINT CARDS: true size, poker (63 × 88 mm)
+// =====================================================================
+let printSize='poker',printAll=true;
+const isLand=d=>['fish','award','biome'].includes(d.kind)||(d.kind==='snap'&&!!d.vp)||(d.kind==='back'&&!!d.land);
+function printRail(d){
+ if(d.kind==='gear'||d.toGear){const v={line:d.line||(d.lineBonus?'+'+d.lineBonus:0),cast:d.castBonus?'+'+d.castBonus:0,lure:d.lureBonus?'+'+d.lureBonus:0};return v.line||v.cast||v.lure?{groups:[['cast','lure'],['reel','drag','line'],['coin']],v,blank:['reel','drag','coin']}:null}
+ if(d.kind==='fightc')return {groups:RAIL,v:d,hide:true};
+ if(d.kind==='day'||(d.kind==='snap'&&!d.toDeck&&!d.deck))return null;
+ return {groups:RAIL,v:d};
+}
+const pslot=(k,v)=>v?`<span class="ps s-${k}"><b>${k==='coin'?'$'+v:v}</b>${k==='coin'?'':`<i>${esc(TRAITS[k].label)}</i>`}</span>`:`<span class="ps e"><i>${esc(TRAITS[k].label)}</i></span>`;
+const fslot=(k,v)=>`<span class="ps s-${k}" title="${esc(TRAITS[k].desc)}"><b>${v}</b><i>${esc(TRAITS[k].label)}</i></span>`;   // fish stats always show, 0 too
+const ptext=d=>(d.text?`<div class="ptx">${kw(d.text)}</div>`:'')+(d.flavor?`<div class="pfl">${esc(d.flavor)}</div>`:'');
+function ptextBox(d,rail){
+ const cpl=rail?28:37,lines=(t,c)=>t?t.split('\n').reduce((a,x)=>a+Math.max(1,Math.ceil(x.length/c)),0):0;
+ const h=lines(d.text,cpl)*3.6+lines(d.flavor,Math.round(cpl*8.5/7.5))*3.2+(d.text&&d.flavor?1.2:0);
+ return `<div class="ptxt${h>21.5?' tall':''}">${ptext(d)}</div>`;
+}
+const pplate=(k,v,big)=>`<span class="pplate s-${k}${big?' big':''}"><i>${esc(TRAITS[k].label)}</i><b>${v}</b></span>`;
+const plabel=d=>({starter:'Starter',tackle:'Tackle',junk:'Junk',gear:(d.starter?'Starting gear · ':'Gear · ')+(d.toGear?'no slot':d.slot||''),fish:d.biomeName||'',day:'Weather',snap:d.toGear?'Snap · joins your gear':'Snap',award:'Award',fightc:'Fight card',biome:'Biome'}[d.kind]||'');
+const SETS={base:{name:'Base game',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 14a8 8 0 0 1 16 0z" fill="currentColor"/></svg>'}};
+const setMark=d=>{const st=SETS[d.set||'base'];return st?`<span class="pset" title="${st.name}">${st.svg}</span>`:''};
+function printCard(d,o={}){
+ if(d.kind==='back'&&imgOf(d))return `<div class="pc k-back bk-img${isLand(d)?' land':''}"><img src="${esc(imgOf(d))}" alt=""></div>`;
+ if(d.kind==='back')return `<div class="pc k-back${isLand(d)?' land':''}" style="--kc:${d.color}"><div class="bk-in"><div class="bk-logo">Cast &amp; <span>Reel</span></div><div class="bk-med"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${BACK_ICON[d.icon]||''}</svg></div>${d.icon==='fish'?`<div class="bk-name">${esc(d.name)}</div>`:''}</div></div>`;
+ if(d.kind==='ref')return `<div class="pc k-ref"><div class="phd"><span>${esc(d.name)}</span></div><div class="pbody">${refBody(d)}</div><div class="pft"><span>Reference · ${d.side==='rules'?'Side 1':'Side 2'}</span><span class="rf-copy">${esc(COPYRIGHT)}</span>${setMark(d)}</div></div>`;
+ const land=isLand(d),hd=d.kind==='fish'?d.color:'';
+ const pic=`<span class="pem">${art(d)}</span>`,cost=d.starter?null:o.price!=null?o.price:d.cost;   // starting gear is never sold: no price
+ let body;
+ if(d.kind==='fish'){const live=o.live&&G;
+  body=`<div class="part" style="background:linear-gradient(${d.color}22,${d.color}66)">${d.look&&d.look[0]==='emoji'&&!imgOf(d)?pic:art(d)}<span class="pvp"><b>${d.vp}</b>VP</span><span class="pcoin">$${d.coin}</span></div>
+  <div class="pside"><div class="pstats">${fslot('cast',live?castNeed(d.id):d.cast)}${fslot('dist',d.dist)}${fslot('fight',d.fight)}</div><div class="pinfo">${d.lb?`<b>${d.lb} lb</b> · `:''}${esc([d.type,...(d.tags||[])].join(' · '))}</div>${ptext(d)}</div>`}
+ else if(d.kind==='biome')body=`<div class="part" style="background:${d.color}">${pic}<span class="pplate"><i>Difficulty</i><b>${hooksHTML(d.hooks)}</b></span></div>
+  <div class="pside"><div class="ptx">${esc(d.text)}</div>${d.ruleText?`<div class="ptx"><b class="kw kw-any">${esc(d.ruleText.split(':')[0])}:</b>${esc(d.ruleText.slice(d.ruleText.indexOf(':')+1))}</div>`:''}<div class="pinfo"><b>Fish here:</b> ${esc(d.keywords.map(k=>KEYWORDS[k].name).join(', '))}</div></div>`;
+ else if(land)body=`<div class="part">${pic}<span class="pvp"><b>${d.vp}</b>VP</span></div><div class="pside">${ptext(d)}</div>`;
+ else{const r=printRail(d),fx=d.kind==='fightc';body=(r?`<div class="prail">${r.groups.map(g=>g.map(k=>fx&&k==='tension'&&!r.v[k]?`<span class="ps zero"><b>0</b><i>Tension</i></span>`:(r.hide&&!r.v[k])||(r.blank&&r.blank.includes(k))?`<span class="ps e hid"></span>`:pslot(k,r.v[k])).join('')).join(r.hide?'<hr class="hid">':'<hr>')}</div>`:'')+`<div class="pmain"><div class="part${fx?' fxa t'+d.tension:''}">${pic}</div>${fx?`<div class="ptxt fx">${ptext(d)}</div>`:ptextBox(d,!!r)}</div>`}
+ return `<div class="pc k-${d.kind}${land?' land':''}${d.kind==='snap'&&d.vp?' vpw':''}"><div class="phd"${hd?` style="--kc:${hd}"`:''}><span>${esc(d.name)}</span>${cost!=null&&!o.nocost?`<span class="pcost">$${cost}</span>`:''}</div><div class="pbody">${body}</div><div class="pft"><span>${esc(plabel(d))}</span>${o.tag?`<b class="ptag">${esc(o.tag)}</b>`:setMark(d)}</div></div>`;
+}
+const printCount=d=>!printAll?1:d.id==='tangle'?12:d.id===CONFIG.stand?CONFIG.standCopies:d.kind==='starter'?d.copies*4:d.kind==='biome'?1:(d.copies||1);   // reference card: copies 4 (one per player)
+const anyCard=id=>DEF[id]||GDEF[id];
+
+// =====================================================================
+//  VIEWS
+// =====================================================================
+const app=document.getElementById('app');
+function render(){
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+ app.innerHTML=view==='rules'?rulesView():view==='cards'?cardsView():(window.NET?.screen?.()??(G?(G.over?overView():playView()):setupView()));
+}
+
+function setupView(){
+ const opt=OPTION_DEFS.map(o=>`<span class="small"><b>${esc(o.label)}</b></span><div class="row">${o.choices.map(([v,l])=>`<button data-a="opt" data-i="${o.id}:${v}" class="${setupOpts[o.id]===v?'on':''}">${esc(l)}${v===o.def?' ✓':''}</button>`).join('')}</div>`).join('');
+ return `<div class="box">
+  <h2 style="font-size:32px;margin-bottom:8px">New tournament: the Fish Pool</h2>
+  <p class="muted">${window.NET?.active?"You are hosting. Wait for everyone to join with the code, then pick the biome and start.":"Pass-and-play on one screen."} Pick a biome: its fish form one deck, and a few of them lie face up in a shared pool. Cast at the fish you want. Most VP in your trophy pile wins.</p>
+  <h3 style="margin:14px 0 8px">1. Pick a biome</h3>
+  <div class="biomes">${BIOMES.map(b=>`<div class="bpick${setupBiome===b.id?' on':''}">${cardHTML(BDEFS[b.id],{button:'pickBiome',i:b.id})}<span class="small ${setupBiome===b.id?'':'muted'}">${setupBiome===b.id?'▲ Chosen. ':''}${b.id==='lake'?'Suggested for a first game.':''}</span></div>`).join('')}</div>
+  <h3 style="margin:16px 0 8px">2. Anglers</h3>
+  ${window.NET?.active?NET.seatsHTML():`<div style="display:grid;gap:8px;margin:0 0 10px;max-width:420px">${setupNames.map((n,i)=>`<input id="name${i}" value="${esc(n)}" aria-label="Player ${i+1} name">`).join('')}</div>
+  <div class="row"><button data-a="addp" ${setupNames.length>=4?'disabled':''}>Add player</button>
+   <button data-a="rmp" ${setupNames.length<=1?'disabled':''}>Remove player</button>
+   <span class="small muted">Pool: ${CONFIG.poolSize[setupNames.length]} fish face up.</span></div>`}
+  <h3 style="margin:16px 0 4px">3. Options</h3><p class="small muted" style="margin:0">✓ marks the default.</p>
+  <div class="opts">${opt}</div>
+  <div class="row" style="margin-top:12px"><button class="pri" data-a="start">Start fishing at ${esc(BDEFS[setupBiome].name)}</button><button data-a="optReset">Reset options</button></div>
+  <p class="small muted">Playing alone? Use 1 player and try to beat 45 VP in a Standard game.</p></div>`;
+}
+
+function poolView(){
+ const p=P(),T=G.T,cast=G.phase==='cast',busy=T.reserving||T.discLurePick;
+ const slots=G.pool.map((f,i)=>{
+  const need=castNeed(f),r=reachFor(f),ok=cast&&!busy&&r>=need;
+  const btns=!cast?'':T.reserving?`<button class="pri" data-a="reserveAt" data-i="${i}">Put it on Reserve</button>`:
+   `<button class="pri" data-a="castAt" data-i="${i}" ${ok?'':'disabled'}>Cast at it (${r} of ${need})</button><button data-a="lure" data-i="${i}" ${lureLeft()>0&&!busy&&!FDEF[f].wary?'':'disabled'}>${FDEF[f].wary?'Wary: can\'t lure':'Lure it away'}</button>`;
+  return `<div class="pslot">${cardHTML(FDEF[f],{live:true})}<div class="row">${btns}</div></div>`}).join('');
+ const online=G.out&&T.fish&&T.fromPool?`<div class="pslot"><div class="pempty">${esc(FDEF[T.fish].name)} is on ${esc(p.name)}'s line.</div></div>`:'';
+ const mine=p.reserved.map((r,k)=>{const ok=cast&&!busy&&r.turn!==G.turnNo&&canReach(r.fish);
+  return `<div class="pslot">${cardHTML(FDEF[r.fish],{live:true,tag:'Reserved'})}<div class="row">${cast?`<button class="pri" data-a="castReserved" data-i="${k}" ${ok?'':'disabled'}>${r.turn===G.turnNo?'Reserved this turn':`Cast at it (${reachFor(r.fish)} of ${castNeed(r.fish)})`}</button><button data-a="giveUp" data-i="${k}" ${busy?'disabled':''}>Give it up</button>`:''}</div></div>`}).join('');
+ const held=p.held.map((h,k)=>`<div class="pslot">${cardHTML(FDEF[h.fish],{live:true,tag:'Still out there'})}<div class="row">${cast?`<button class="pri" data-a="held" data-i="${k}" ${castNow()>=1&&!busy?'':'disabled'}>Cast at it (needs Cast 1)</button>`:''}</div></div>`).join('');
+ return `<h2 style="font-size:28px">${esc(biome().name)} <span class="small muted" style="font-family:Inter;font-weight:400">${hooksHTML(biome().hooks)}</span></h2>
+  <p class="muted" style="margin:2px 0 6px"><i>${esc(biome().text)}</i>${biome().ruleText&&O().biomeRule==='on'?` <b>${esc(biome().ruleText)}</b>`:''}</p>
+  <p class="small muted" style="margin:0">The pool · fish deck ${G.fishDeck.length} left · ${G.box.length} sold back to the box</p>
+  <div class="pool">${slots}${online}${!G.pool.length&&!online?'<div class="pempty">The pool is empty.</div>':''}</div>
+  ${mine||held?`<h3 style="margin:10px 0 4px">${esc(p.name)}'s own fish</h3><div class="pool">${mine}${held}</div>`:''}`;
+}
+
+function playView(){
+ const p=P(),T=G.T,mk=G.marker!=null?G.players[G.marker]:null;
+ const leaders=G.awards.map(a=>{const w=awardWinner(a);return `${esc(ADEF[a].name)} (${ADEF[a].vp} VP: ${esc(ADEF[a].text.replace(/\.$/,'').toLowerCase())})${w?` · now ${esc(w.name)}`:''}`}).join('<br>');
+ const status=`<div class="status">
+  <div class="box"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${esc(p.name)}'s turn</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
+  <div class="box"><span class="muted small">Awards (scored at the end)</span><div class="small">${leaders}</div></div>
+  <div class="box"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
+ </div>`;
+ return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${stageView()}</div></div>${myTurn()?handView():waitHandView()}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>`;
+}
+// online play: while someone else takes their turn, show your own hand (nothing to click)
+function waitHandView(){
+ if(ME==null||ME<0)return '';
+ const me=G.players[ME];
+ return `<div class="hand"><h3>Your hand <span class="small muted">Waiting for ${esc(P().name)} to finish their turn.</span></h3><div class="cards">${me.hand.map(id=>cardHTML(DEF[id],{nocost:true})).join('')}</div></div>`;
+}
+
+function stageView(){
+ const p=P(),T=G.T;
+ const fc=G.phase==='fight'?fightCodes():[];
+ const fbtn=(c,id)=>fc.includes(c)&&T.untangling==null&&DEF[id].untangle&&p.hand.length?{button:'untangleF',i:c}:{};   // a Tangle in the fight: pay with a card from the hand
+ const inPlay=()=>T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',...fbtn('f'+j,id)})).join('')}</div>`:'';
+ if(G.phase==='cast'){
+  const mkOk=O().marker!=='off'&&G.marker===G.cur&&!G.markerUsed&&!T.mk,dl=O().discardLure,dlOk=dl!=='off'&&!(dl==='once'&&T.discLureN>=1)&&p.hand.length;
+  return `<h2>Cast</h2><p>Play cards from your hand for <b>Cast</b> and <b>Lure</b>. Spend Lure to make pool fish swim off (a new one shows up each time), then cast at a fish whose Cast you reach. Cards you keep can be played in the fight, or pay their $ at the shop.</p>
+   <p>Cast <b>${castNow()}</b>${lureNow()?` · <b>Cycle up to ${lureNow()} fish now</b> (playing another card or casting ends it)`:''}${lureFree()?` · Gear Lure <b>${lureFree()}</b> (any time this cast)`:''}</p>
+   ${T.reserving?`<div class="note"><b>Reserve:</b> pick a pool fish above to put on your Reserve card. <button class="btnsm" data-a="reserveCancel">Never mind</button></div>`:''}
+   ${T.discLurePick?`<div class="note"><b>Discard a card for Lure 1:</b> click a card in your hand. <button class="btnsm" data-a="discLureCancel">Never mind</button></div>`:''}
+   ${T.peek&&p.deck.length&&myTurn()?`<div class="note"><b>Top of your deck:</b><div class="cards" style="margin:8px 0">${cardHTML(DEF[p.deck.at(-1)],{mini:true,nocost:true})}</div><div class="row"><button data-a="peekKeep">Leave it on top</button><button data-a="peekToss">Discard it</button></div></div>`:''}
+   ${T.scout&&G.fishDeck.length&&myTurn()?`<div class="note"><b>Top card of the fish deck</b> (the next fish to show up):<div class="cards" style="margin:8px 0">${cardHTML(FDEF[G.fishDeck.at(-1)],{mini:true,live:true})}</div><div class="row"><button data-a="scoutKeep">Leave it on top</button><button data-a="scoutBottom">Put it on the bottom</button></div></div>`:''}
+   ${T.played.length?`<div class="cards">${T.played.map(id=>cardHTML(DEF[id],{mini:true,nocost:true})).join('')}</div>`:''}
+   <div class="row" style="margin-top:12px">${mkOk?`<button data-a="marker"><span class="marker">LURE 1</span> Use the marker: +1 Lure</button>`:''}${dlOk?`<button data-a="discardLure" ${T.discLurePick?'disabled':''}>Discard a card: Lure 1</button>`:''}<button data-a="skip">Skip fishing, go to the shop</button></div>`;
+ }
+ if(G.phase==='fight'||G.phase==='landed'){
+  const f=T.fish,d=FDEF[f],dist=distOf(f),line=lineOf(p),pr=Math.min(100,T.reel/dist*100),tn=Math.min(100,T.tension/line*100);
+  const notes=[d.wild&&'<b>Wild:</b> you can\'t play cards from your hand in this fight. Flip, or cut the line.',d.brawl&&'<b>Brawler:</b> it fights when you play cards from your hand too.',T.thief&&'<b>Bait Thief:</b> click a card in your hand to discard it before you go on.'].filter(Boolean);
+  let landed='';
+  if(G.phase==='landed'){
+   const sk=T.school!=null&&G.pool[T.school]!=null;
+   landed=sk?`<div class="note"><b>Schooling:</b> your leftover Reel (${T.reel-dist}) reaches another ${esc(d.name)} in the pool. Land it too?</div><div class="row"><button class="pri" data-a="schoolYes">Land it too</button><button data-a="schoolNo">No thanks</button></div>`
+   :`<p>Keep it for your trophy pile (<b>${d.vp} VP</b>), or sell it for <b>$${sellOf(f)}</b> to spend now.${T.queue.length?` Then the other ${esc(FDEF[T.queue[0]].name)}.`:''}</p>
+     <div class="row"><button class="pri" data-a="keep">Keep it</button><button data-a="sell">Sell for $${sellOf(f)}</button></div>`;
+  }
+  return `<div class="row" style="align-items:flex-start;gap:16px">${cardHTML(d,{live:true})}
+   <div style="flex:1;min-width:220px"><h2>${G.phase==='landed'?'Landed!':'Fight!'}</h2>
+    <div class="meters"><div class="meter m-reel"><i style="width:${pr}%"></i><span>Reel ${T.reel} of ${dist}</span></div>
+     <div class="meter m-ten"><i style="width:${tn}%"></i><span>Tension ${T.tension} · Line ${line} · snaps if tension exceeds it</span></div></div>
+    ${notes.length&&G.phase==='fight'?`<div class="note small">${notes.join('<br>')}</div>`:''}
+    ${G.phase==='fight'?`<p class="small">${d.wild?'':'Play Reel and Drag cards from your hand: '+(d.brawl?'it fights then too. ':'the fish doesn\'t fight. ')}Flip your top card: the fish fights, and you draw <b>${fightOf(f)}</b> Fight card${fightOf(f)===1?'':'s'} (0 to 3 tension each), plus the card's own Tension.</p>
+     <p class="small">Chance the Fight cards alone snap your line on the next flip: <b style="color:${snapChance(fightOf(f))>.33?'var(--bob)':'inherit'}">${Math.round(snapChance(fightOf(f))*100)}%</b> · Fight deck ${G.fightDeck.length} left</p>
+     ${T.lastPull.length?`<p class="small muted">The fish just fought:</p><div class="cards" style="margin-bottom:8px">${T.lastPull.map(x=>cardHTML(FCDEF[x],{mini:true})).join('')}</div>`:''}
+     <div class="row">${p.deck.length?`<button class="pri" data-a="flip" ${T.thief?'disabled':''}>Flip top card</button>`:`<button disabled>Deck empty: no flips</button>`}<button data-a="cut">Cut the line</button></div>`
+    :landed}
+   </div></div>${inPlay()}`;
+ }
+ if(G.phase==='snap'){
+  const s=SDEF[T.snap];let btn;
+  const reach=T.fish&&T.reel+4>=distOf(T.fish),short=T.fish?`<p>+4 Reel would make ${T.reel+4} of ${distOf(T.fish)}: not enough to land it.</p><button class="pri" data-a="snapNo">Continue to the shop</button>`:'';
+  if(T.snap==='grab'&&T.fish)btn=reach?`<button class="pri" data-a="snapYes">Grab it: +4 Reel lands it, take a Tangle</button><button data-a="snapNo">Let it go</button>`:short;
+  else if(T.bent)btn=`<div style="width:100%"><p class="small">Click a card to remove it from your deck:</p><div class="cards">${A.bentCodes().map(c=>{const p2=P(),arr={h:p2.hand,p:T.played,f:T.flipped,d:p2.discard}[c[0]];return cardHTML(DEF[arr[+c.slice(1)]],{mini:true,nocost:true,button:'bent',i:c,tag:{h:'in hand',p:'in the fight',f:'in the fight',d:'discard pile'}[c[0]]})}).join('')}</div></div><button data-a="snapNo">Keep them all</button>`;
+  else if(T.snap==='holds'){const k=p.hand.find(id=>DEF[id].drag);btn=k?`<button class="pri" data-a="snapYes">Discard ${esc(DEF[k].name)} and a Fight card: keep fighting</button><button data-a="snapNo">Let it go</button>`:`<p>You have no Drag card in your hand. The fish gets away.</p><button class="pri" data-a="snapNo">Continue</button>`}
+  else if(T.snap==='allin'&&T.fish)btn=!reach?short:!payGear(p).length?`<p>You have no gear to discard (your Basic Rod doesn't count).</p><button class="pri" data-a="snapNo">Continue to the shop</button>`:payGear(p).map(j=>`<button data-a="snapYes" data-i="${j}">Discard ${esc(GDEF[p.gear[j]].name)}: +4 Reel lands it</button>`).join('')+`<button data-a="snapNo">Let it go</button>`;
+  else if(T.gearSnap)btn=p.gear.map((id,j)=>GDEF[id].slot==='Accessory'?`<button data-a="snapGear" data-i="${j}">Replace ${esc(GDEF[id].name)}</button>`:'').join('')+`<button data-a="snapNo">Leave it</button>`;
+  else btn=`<button class="pri" data-a="snapNo">Continue to the shop</button>`;
+  return `<div class="row" style="align-items:flex-start;gap:16px">${cardHTML(s)}<div style="flex:1;min-width:220px"><h2>💥 Snap!</h2>
+   <p>Your line broke. ${gearList(p).some(g=>g.noTangle)?'':'A <b>Tangle</b> goes into your discard pile, and y'}${gearList(p).some(g=>g.noTangle)?'Y':''}ou draw a card from the Snap deck. A fish that gets away goes back into the pool.</p>${T.snapNote?`<div class="note">${esc(T.snapNote)}</div>`:''}<div class="row">${btn}</div></div></div>${inPlay()}`;
+ }
+ if(G.phase==='shop'){
+  const m=money(),msg={cut:'You cut the line. The fish is back in the pool.',kept:'Into the trophy pile.',sold:'Fish sold.',snap:'Rough luck with that one.'}[T.result];
+  const B=O().shop==='B';
+  const tile=(id,i)=>{if(GDEF[id]&&!DEF[id]){const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'buy',i,mini:!B?true:false,price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}
+   return cardHTML(DEF[id],{button:'buy',i,price:priceOf(id),disabled:m<priceOf(id)})};
+  const pick=T.gearPick&&G[T.gearPick.from][T.gearPick.i]?`<div class="note">Your 3 Accessory slots are full. Which one does the ${esc(GDEF[G[T.gearPick.from][T.gearPick.i]].name)} replace?
+     <div class="row" style="margin-top:6px">${p.gear.map((id,j)=>GDEF[id].slot==='Accessory'?`<button data-a="gearSwap" data-i="${j}">${esc(GDEF[id].name)}</button>`:'').join('')}<button data-a="gearCancel">Never mind</button></div></div>`:'';
+  return `<h2>Shop · $${m} to spend</h2>${msg?`<div class="note">${msg}</div>`:''}
+   ${T.owe>0?`<div class="note"><b>Desperate Measures:</b> remove cards costing $${T.owe} more in total. Click a card to remove it from your deck.<div class="cards" style="margin-top:8px">${oweCodes().map(c=>{const id=oweCard(c);return cardHTML(DEF[id],{mini:true,button:'pay',i:c,tag:typeof c==='number'?'in hand':'in the fight'})}).join('')}</div></div>`:''}
+   ${T.freeMax?`<div class="note">Old-Timer's Advice: one Tackle card costing $${T.freeMax} or less is free.</div>`:''}
+   ${T.freeLure?`<div class="note">Found Lure: one Tackle card with Lure is free.</div>`:''}
+   <p class="small muted">Money = $ on cards left in your hand${T.coin?` + $${T.coin} earned this turn`:''}. Bought cards go to your discard pile. A bought card isn't replaced until your turn ends.</p>
+   ${p.reserved.length?`<p class="small">Reserved: ${p.reserved.map((r,k)=>`${esc(FDEF[r.fish].name)} <button class="btnsm" data-a="giveUp" data-i="${k}">Give it up</button>`).join(' ')}</p>`:''}
+   ${pick}
+   ${B?`<h3 style="margin-top:10px">Shop <span class="small muted">(tackle and gear from one deck; gear is permanent: 1 Rod, 1 Line, 1 Boat, up to 3 Accessories)</span></h3><div class="cards">${G.market.map(tile).join('')||'<p>Sold out.</p>'}</div>`
+   :`<h3 style="margin-top:10px">Tackle</h3><div class="cards">${G.market.map(tile).join('')||'<p>Sold out.</p>'}</div>
+   <h3 style="margin-top:10px">Gear <span class="small muted">(permanent: 1 Rod, 1 Line, 1 Boat and up to 3 Accessories. A full slot means the new one replaces one you own.)</span></h3>
+   <div class="cards">${G.gearMarket.map((id,i)=>{const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'gear',i,mini:true,price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}).join('')||'<p>Sold out.</p>'}</div>`}
+   <div class="row" style="margin-top:14px"><button data-a="restock" ${T.restocked||m<CONFIG.restockCost?'disabled':''}>${T.restocked?'Shop restocked':`Restock the shop ($${CONFIG.restockCost})`}</button>
+    <button class="pri" data-a="end">End turn</button></div>`;
+ }
+ return '';
+}
+
+function handView(){
+ const p=P(),ph=G.phase,T=G.T;
+ if(T.untangling!=null)return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">Click another card in your hand to discard. The Tangle leaves your deck for good.</span></h3><div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'untangle',i,nocost:true,disabled:i===T.untangling})).join('')}</div><div class="row" style="margin-top:8px"><button data-a="untangleCancel">Never mind</button></div></div>`;
+ if(T.thief&&ph==='fight')return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">Bait Thief: click the card to discard.</span></h3><div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'thief',i,nocost:true})).join('')}</div></div>`;
+ if(T.discLurePick&&ph==='cast')return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">Click a card to discard it for Lure 1.</span></h3><div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'discLure',i,nocost:true})).join('')}</div></div>`;
+ if(T.lunchPick&&p.lunch)return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">Swap: click a card to discard it and draw one.</span></h3><div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'lunchSwap',i,nocost:true})).join('')}</div><div class="row" style="margin-top:8px"><button data-a="lunchCancel">Never mind</button></div></div>`;
+ if((ph==='shop'||ph==='cast')&&T.trashing)return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">Click the card to remove from your deck for good.</span></h3><div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'trash',i,nocost:true})).join('')}</div><div class="row" style="margin-top:8px"><button data-a="trashCancel">Keep them all</button></div></div>`;
+ const hint={cast:'Click a card to play it for Cast and Lure, or for its Cast effect.',fight:T.fish&&FDEF[T.fish].wild?'Wild fish: no cards from your hand in this fight.':'Click a card to play its Reel and Drag, or its Fight effect.',shop:'Cards left here pay their $. Some cards have a Shop effect.'}[ph]||'';
+ return `<div class="hand"><h3>${esc(p.name)}'s hand <span class="small muted">${hint}</span></h3>${p.lunch&&ph==='cast'?`<div class="note">Shore Lunch or Tackle Box: you may discard a card and draw one this turn. <button data-a="lunchPick">Swap a card</button></div>`:''}
+  <div class="cards">${p.hand.map((id,i)=>cardHTML(DEF[id],{button:'play',i,disabled:!canPlayNow(DEF[id]),nocost:true})).join('')}</div></div>`;
+}
+
+function legendHTML(){
+ return `<div class="legend">${Object.keys(TRAITS).filter(k=>TRAITS[k].label!=='Swims off').map(k=>`<div><span class="s s-${k}">${esc(TRAITS[k].label)}</span><span>${esc(TRAITS[k].desc)}</span></div>`).join('')}</div>
+  <div class="kwlist" style="margin-top:8px"><div><b>Swims off:</b> ${esc(TRAITS.swim.desc)}</div>${KW_ORDER.map(k=>`<div>${kw(KEYWORDS[k].text.replace('$#','$X'))}</div>`).join('')}</div>`;
+}
+function sideView(){
+ const p=viewer(),gear=gearList(p);
+ return `<div class="box"><h3>Trophy piles</h3><div class="pile">${G.players.map((q,i)=>`<span class="${i===G.cur?'cur':''}">${esc(q.name)}</span><b>${q.pile.length} card${q.pile.length===1?'':'s'}</b>`).join('')}</div>
+   <p class="small muted" style="margin:6px 0 0">VP stays secret until the end.</p></div>
+  <div class="box"><h3>Catches <span class="small muted">kept fish are public</span></h3>${G.players.map(q=>`<div class="small"><b>${esc(q.name)}:</b> ${q.pile.filter(id=>FDEF[id]).map(f=>esc(FDEF[f].name)).join(', ')||'nothing kept yet'}${q.reserved.length?` · <i>Reserved: ${q.reserved.map(r=>esc(FDEF[r.fish].name)).join(', ')}</i>`:''}${q.held.length?` · <i>Still out there: ${q.held.map(h=>esc(FDEF[h.fish].name)).join(', ')}</i>`:''}</div>`).join('')}</div>
+  <div class="box"><h3>Your trophy pile</h3>${p.pile.length?p.pile.map(id=>`<div class="small">${esc(VPCARD(id).name)} · ${VPCARD(id).vp} VP</div>`).join(''):'<p class="small muted">Empty so far.</p>'}
+   <h3 style="margin-top:10px">Gear</h3>${gear.length?gear.map(g=>`<div class="small">${esc(g.name)} (${g.slot||'no slot'}): ${esc(gearSum(g))}</div>`).join(''):'<p class="small muted">Basic rod (Line 8).</p>'}</div>
+  <div class="box"><details><summary>What the numbers and keywords mean</summary>${legendHTML()}</details></div>
+  <div class="box"><h3>Log</h3><div class="log">${G.log.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>
+  <div class="row"><button data-a="newgame">New game</button></div>`;
+}
+
+function overView(){
+ const rows=G.players.map(p=>({p,vp:vpOf(p)})).sort((a,b)=>b.vp-a.vp);
+ const tie=rows.filter(r=>r.vp===rows[0].vp);
+ return `<div class="box"><h2 style="font-size:40px">${tie.length>1?'A tie: '+tie.map(r=>esc(r.p.name)).join(' and ')+'!':esc(rows[0].p.name)+' wins the tournament!'}</h2>
+  <p class="muted">${esc(biome().name)} · ${G.rounds} rounds. ${esc(G.endNote)} Everyone flips over their trophy pile and adds up the VP.</p>
+  <p>${G.awardResults.map(r=>`<b>${esc(ADEF[r.a].name)}</b> (${ADEF[r.a].vp} VP): ${r.ws.length?r.ws.map(i=>esc(G.players[i].name)).join(' and '):'nobody'}`).join(' · ')}</p>
+  ${rows.map(r=>`<h3 style="margin:18px 0 8px">${esc(r.p.name)}: ${r.vp} VP</h3><div class="cards">${r.p.pile.map(id=>cardHTML(VPCARD(id),{mini:true})).join('')||'<p class="muted">No trophies.</p>'}</div>`).join('')}
+  <div class="row" style="margin-top:16px"><button class="pri" data-a="newgame">Play again</button></div></div>`;
+}
+
+function rulesView(){
+ const L=CONFIG.lengths;
+ return `<div class="rules"><h2 style="font-size:40px;margin-top:0">How to play: the Fish Pool</h2>
+ <p>A day of tournament fishing in one biome. Each angler takes one turn per <b>round</b> (an hour on the water). Quick games last ${L.quick} rounds, Standard ${L.standard}, Long ${L.long}. Most VP in your trophy pile at the end wins.</p>
+ <p><b>The big idea:</b> your hand is the part you plan, and your deck is the part you risk. The pool is the part everyone shares.</p>
+ <h2>Setup</h2><ol>
+  <li><b>Pick a biome</b> together, like picking a level: Mirror Lake (gentle, ${hooksHTML(1)}, suggested for a first game), Cold Creek or the Bayou (${hooksHTML(2)}), or the Salt Coast (${hooksHTML(3)}). Put its biome card on the table. Shuffle its 32 fish cards into the <b>fish deck</b>.</li>
+  <li><b>The pool:</b> reveal ${CONFIG.poolSize[2]===CONFIG.poolSize[3]?CONFIG.poolSize[3]+" fish":CONFIG.poolSize[2]+" fish at 2 players, "+CONFIG.poolSize[3]+" at 3–4 players,"} in a row. New fish always join the row on the right. The pool stays face up between turns.</li>
+  <li>Each angler takes a starting deck (4 Cast Off, 4 Steady Reel, 1 Bobber), shuffles it and draws ${CONFIG.handSize}.</li>
+  <li>Lay out the shop (see Shop). Deal ${CONFIG.awardCount} <b>award cards</b> face up: they are scored at the end.</li>
+  <li>${(G?G.opt:setupOpts).marker==='off'?'The angler who most recently caught a fish goes first. Turns go to the left, in the same order all game.':'The first player takes the <b>LURE 1 marker</b>. Whoever holds it starts the round.'}</li></ol>
+ <h2>Your turn</h2><ol>
+  <li><b>Cast.</b> Play cards from your hand for Cast and Lure (gear adds its bonuses every turn).
+   <ul><li><b>Lure:</b> when you play a card with Lure, you may right away <b>cycle</b> that many pool fish: each one swims off to the bottom of the fish deck and a new fish is revealed. You may look at each new fish before cycling the next. Lure can't be saved up: once you play another card or cast, any Lure left from that card is lost. Lure from gear may be used any time during your cast.</li>
+   ${(G?G.opt:setupOpts).marker==='off'?'':`<li><b>LURE 1 marker:</b> if you hold it, you may use it once to cycle 1 fish. At the end of each round, pass it to the left: that player starts the next round. (Options: it passes when used, or it is not used.)</li>`}
+   <li><b>Cast:</b> pick a pool fish whose Cast number you reach and fight it. Or skip fishing and go to the shop.</li><li>When the cast ends, discard the cards you played to cast right away.</li></ul></li>
+  <li><b>Fight.</b> The fish has <b>Distance</b> (how much Reel you need) and <b>Fight</b> (how many Fight cards it draws each time you flip).
+   <ul><li>Play a card from your hand: add its Reel, add its own Tension, take away its Drag. The fish doesn't fight, unless its card says so.</li>
+   <li>Or flip the top card of your deck: add its Reel, Tension and Drag, <b>and</b> the fish fights: draw as many Fight cards as its Fight number and add their tension. If your deck is empty, you can't flip: you don't shuffle your discard pile until the end of your turn.</li>
+   <li>If tension exceeds your Line (${CONFIG.baseLine} to start), the line <b>snaps</b>: take a Tangle and draw a Snap card. Otherwise, if Reel reaches Distance, you land it. <b>The snap comes first.</b></li>
+   <li>You can cut the line at any time.</li>
+   <li><b>A fish that gets away</b> (snap or cut) goes back into the pool, in its old place.</li></ul></li>
+  <li><b>Keep or sell.</b> Keep a landed fish: it goes straight into your face-down trophy pile. Or sell it for its $: it goes on the bottom of the fish deck (catch and release; an option puts it back in the box instead). Either way, refill the pool.</li>
+  <li><b>Shop.</b> You get $${CONFIG.shopBonus}, and every card still in your hand pays its $. Buy what you can afford. A bought card's space stays <b>empty until the end of your turn</b>; then it is filled from its deck. Once per turn you may pay $${CONFIG.restockCost} to restock the shop: put all of it back under its deck and deal a fresh one. Then discard everything and draw ${CONFIG.handSize}. If your deck runs out while you draw, shuffle your discard pile to make a new deck and keep drawing. This is the only time you shuffle your discard pile.</li></ol>
+ <p><b>Phase cards</b> have effects that depend on when you play them: <b>Cast:</b> before you attempt a catch, <b>Fight:</b> while attempting to catch, <b>Shop:</b> after attempting to catch, <b>Any time:</b> whenever you like.</p>
+ <p>Each card is used once per turn: to cast, in the fight, or kept for money. Every snap puts a <b>Tangle</b> (Tension 2) in your discard pile. Any time it is in your hand or the fight: discard another card from your hand to remove the Tangle from your deck.</p>
+ <h2>Rounds and the end</h2>
+ <p>A round ends when every angler has had a turn. Turn order stays the same all game. After the last round, score the ${CONFIG.awardCount} awards: each goes to the one angler whose trophy pile best meets it (junk and non-fish never count). On a tie, every tied angler scores it. If the fish deck and the pool are both empty at the end of a round, the game ends then.</p>
+ <h2>Fish keywords</h2><p>Every keyword is printed on the fish card.</p><div class="kwlist">${KW_ORDER.map(k=>`<div>${kw(KEYWORDS[k].text.replace('$#','$X'))}</div>`).join('')}</div>
+ <p><b>Skittish</b> fish only react to a cast (at a pool fish or a still-out-there fish). A Lure is not a cast, unless you play with the option that says it is. <b>Hungry:</b> "fish" never includes junk or catches that aren't fish; on a tie, the leftmost goes.</p>
+ <h2>Shop</h2><p><b>Setup A</b> (default): a row of ${CONFIG.marketSize} tackle cards and a row of ${CONFIG.gearMarketSize} gear cards, each from its own deck. <b>Setup B</b>: tackle and gear shuffled into one shop deck, with one row of ${CONFIG.comboMarketSize}.${CONFIG.standCopies?` Either way, a Raffle Ticket pile of ${CONFIG.standCopies} sits beside the shop.`:""} Gear is permanent and always in play: its numbers count every turn, as if it were always in your hand. You may have 1 Rod, 1 Line, 1 Boat and up to 3 Accessories.</p>
+ <h2>Biomes</h2>${BIOMES.map(b=>`<p><b>${esc(b.name)}</b> ${hooksHTML(b.hooks)}: ${esc(b.text)}${b.ruleText?' <b>'+esc(b.ruleText)+'</b>':''} Fish keywords here: ${esc(BDEFS[b.id].keywords.map(k=>KEYWORDS[k].name).join(', '))}.</p>`).join('')}
+ <h2>What the numbers mean</h2>${legendHTML()}<p class="small muted" style="margin-top:24px">${esc(COPYRIGHT)}</p></div>`;
+}
+
+function cardsView(){
+ const groups=[
+  ['Starting deck (each player)',STARTER.map(c=>DEF[c.id])],
+  ['Tackle',TACKLE.map(c=>DEF[c.id])],
+  ['Junk and extras',EXTRA.filter(c=>c.id!==CONFIG.stand||CONFIG.standCopies).map(c=>DEF[c.id])],
+  ['Starting gear (each player)',START_GEAR.map(g=>GDEF[g.id])],
+  ['Gear',GEAR.map(g=>GDEF[g.id])],
+  ['Fight deck (how the fish fights)',FIGHT.map(c=>FCDEF[c.id])],
+  ['Snap deck',SNAP.map(c=>SDEF[c.id])],
+  ['Awards',AWARDS.map(c=>ADEF[c.id])],
+  ['Reference card (one per player, printed double-sided)',Object.values(REFDEFS)],
+  ['Card backs',Object.values(BKDEFS)],
+  ...BIOMES.map(b=>[b.name+': biome card and its 32 fish cards',[BDEFS[b.id],...FISH.filter(f=>f.biome===b.id).map(f=>FDEF[f.id])]]),
+ ];
+ const all=groups.flatMap(g=>g[1]);
+ return `<div class="noprint"><h2 style="font-size:32px">Card sheet</h2>
+  <p class="muted">Every card at its true printed size: poker cards, 63 × 88 mm. Print from a full browser tab at 100% scale. Or copy the data below into a card tool.</p>
+  <div class="row" style="margin:10px 0">
+   <button data-a="pall">${printAll?'Printing every copy':'Printing one of each'}</button>
+   <button data-a="printnow">Print</button></div>
+  <div class="row" style="margin:10px 0"><button data-a="copycsv">Copy card data as CSV</button><span id="copied" class="small muted"></span></div>
+  <textarea id="csv" readonly aria-label="Card data CSV">${esc(toCSV(all))}</textarea></div>
+  ${groups.map(([t,cs])=>`<div class="psec"><h3>${esc(t)}</h3><div class="psheet">${cs.map(d=>printCard(d)+(printCount(d)>1?`<span class="small muted" style="align-self:flex-end">×${printCount(d)}</span>`:'')).join('')}</div></div>`).join('')}
+  ${[false,true].map(L=>`<div class="pflow psheet">${all.filter(d=>isLand(d)===L).flatMap(d=>Array(printCount(d)).fill(printCard(d))).join('')}</div>`).join('')}`;
+}
+function toCSV(all){
+ const cols=['kind','id','name','copies','cost','cast','lure','reel','drag','tension','coin','draw','biome','band','dist','fight','lb','type','tags','keywords','vp','slot','line','value','text','flavor','art'];
+ const val=(d,c)=>c==='tags'?(d.tags||[]).join(' '):c==='keywords'&&d.kind==='fish'?kwOf(d).map(k=>KEYWORDS[k].name+(k==='tag'?' $'+d.tag:'')).join(' '):c==='biome'&&d.kind==='fish'?d.biomeName:c==='cast'&&d.kind==='biome'?'':c==='band'&&d.kind==='biome'?d.hooks+' hooks':d[c];
+ const q=v=>{v=v==null||typeof v==='object'?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return [cols.join(','),...all.map(d=>cols.map(c=>q(val(d,c))).join(','))].join('\n');
+}
+
+// =====================================================================
+//  EVENTS
+// =====================================================================
+function readNames(){setupNames=setupNames.map((n,i)=>document.getElementById('name'+i)?.value.trim()||`Angler ${i+1}`)}
+app.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+ const a=b.dataset.a,i=b.dataset.i;
+ if(window.NET?.click?.(a,i,b))return;   // online play decides who may act, and re-renders itself
+ if(a==='addp'){readNames();setupNames.push(`Angler ${setupNames.length+1}`)}
+ else if(a==='rmp'){readNames();setupNames.pop()}
+ else if(a==='pickBiome'){readNames();if(BDEFS[i])setupBiome=i}
+ else if(a==='opt'){readNames();const [k,v]=String(i).split(':');if(k in setupOpts)setupOpts[k]=v}
+ else if(a==='optReset'){readNames();setupOpts={...OPTION_DEFAULTS}}
+ else if(a==='start'){readNames();newGame(setupNames,{biome:setupBiome,...setupOpts})}
+ else if(a==='copycsv'){navigator.clipboard?.writeText(document.getElementById('csv').value).then(()=>{document.getElementById('copied').textContent='Copied.'},()=>{document.getElementById('copied').textContent='Copy was blocked: select the text box and copy by hand.'});return}
+ else if(a==='pall'){printAll=!printAll}
+ else if(a==='printnow'){window.print();return}
+ else if(A[a]){const n=Number(i);A[a](i!==''&&i!=null&&!isNaN(n)?n:i)}
+ render();
+});
+function route(){const h=location.hash.slice(1);view=['rules','cards'].includes(h)?h:'play';render()}
+addEventListener('hashchange',route);
+
+// the online build's net.js reaches the game through this (unused on one shared screen)
+window.CR={get G(){return G},set G(v){G=v},get ME(){return ME},set ME(v){ME=v},get setupNames(){return setupNames},set setupNames(v){setupNames=v},
+ get setupBiome(){return setupBiome},set setupBiome(v){if(BDEFS[v])setupBiome=v},get setupOpts(){return setupOpts},set setupOpts(v){setupOpts={...OPTION_DEFAULTS,...v}},get view(){return view},
+ A,render,newGame,readNames,cardHTML,esc,DEF,GDEF,FDEF,ADEF,BDEFS,VPCARD,vpOf,lineOf,gearList,gearSum};
+// keep the game through page reloads
+window.claude?.hot?.snapshot?.(()=>({G,setupNames,setupBiome,setupOpts}));
+function start(d){if(d&&d.G&&d.G.v==='fp1')G=d.G;if(d&&d.setupNames)setupNames=d.setupNames;if(d&&d.setupBiome)setupBiome=d.setupBiome;if(d&&d.setupOpts)setupOpts={...OPTION_DEFAULTS,...d.setupOpts};route()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+</body>
+</html>
