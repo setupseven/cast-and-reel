@@ -917,7 +917,7 @@ function toShop(result){if(G.T.allIn){G.T.allIn=false;G.T.owe=5;oweSettle()}
  G.T.result=result;G.phase='shop';G.T.coin+=CONFIG.shopBonus+gearList(P()).reduce((s,g)=>s+(g.shopBonus||0),0)}
 // start the fight with fish f (already taken out of wherever it was)
 // the cast is over: the cards played to cast go straight to the discard pile
-function endCast(){const T=G.T;T.castN=T.played.length}   // the cast cards stay in play, but only cards played from here on count in the fight
+function endCast(){const p=P(),T=G.T,keep=T.played.filter(x=>DEF[x].burnsOut);p.discard.push(...T.played.filter(x=>!DEF[x].burnsOut));T.played=keep;T.castN=keep.length}   // cast cards go to the discard pile right away
 function beginFight(f,from){
  const p=P(),T=G.T;
  endCast();T.fish=f;T.peek=false;T.scout=false;T.trashing=false;T.reserving=false;T.discLurePick=false;
@@ -1439,7 +1439,7 @@ function stageView(){
  const fbtn=(c,id)=>fc.includes(c)&&T.untangling==null&&DEF[id].untangle&&p.hand.length?{button:'untangleF',i:c}:{};   // a Tangle in the fight: pay with a card from the hand
  const fightPile=()=>{const n=T.lastPull.length,L=T.pulls.length;if(!L)return '';const old=T.pulls.slice(0,L-n),now=T.pulls.slice(L-n);
   return `<p class="small muted">Fight cards this turn: tension ${T.pulls.reduce((a,x)=>a+FCDEF[x].value,0)} from the fish${old.length?` · ${old.length} earlier, stacked`:''}</p><div class="fpile">${old.length?`<div class="fstack">${old.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc'})).join('')}</div>`:''}<div class="cards fnew">${now.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc',tag:'just now'})).join('')}</div></div>`};
- const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:j<(T.castN||0)?'cast':'played',cls:'is-pl'+(j<(T.castN||0)?' castcard':''),...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',cls:'is-fl',...fbtn('f'+j,id)})).join('')}</div>`:'');
+ const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',cls:'is-pl',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',cls:'is-fl',...fbtn('f'+j,id)})).join('')}</div>`:'');
  if(G.phase==='cast'){
   const mkOk=O().marker!=='off'&&G.marker===G.cur&&!G.markerUsed&&!T.mk,dl=O().discardLure,dlOk=dl!=='off'&&!(dl==='once'&&T.discLureN>=1)&&p.hand.length;
   return `<h2>Cast</h2><p>Play cards from your hand for <b>Cast</b> and <b>Lure</b>. Spend Lure to make pool fish swim off (a new one shows up each time), then cast at a fish whose Cast you reach. Cards you keep can be played in the fight, or pay their $ at the shop.</p>
@@ -1561,7 +1561,7 @@ function rulesView(){
   <li><b>Cast.</b> Play cards from your hand for Cast and Lure (gear adds its bonuses every turn).
    <ul><li><b>Lure:</b> when you play a card with Lure, you may right away <b>cycle</b> that many pool fish: each one swims off to the bottom of the fish deck and a new fish is revealed. You may look at each new fish before cycling the next. Lure can't be saved up: once you play another card or cast, any Lure left from that card is lost. Lure from gear may be used any time during your cast.</li>
    ${(G?G.opt:setupOpts).marker==='off'?'':`<li><b>LURE 1 marker:</b> if you hold it, you may use it once to cycle 1 fish. At the end of each round, pass it to the left: that player starts the next round. (Options: it passes when used, or it is not used.)</li>`}
-   <li><b>Cast:</b> pick a pool fish whose Cast number you reach and fight it. Or skip fishing and go to the shop.</li><li>Cards you play to cast stay in your play area until the end of your turn. They don't count in the fight.</li></ul></li>
+   <li><b>Cast:</b> pick a pool fish whose Cast number you reach and fight it. Or skip fishing and go to the shop.</li><li>When the cast ends, discard the cards you played to cast right away. They don't count in the fight.</li></ul></li>
   <li><b>Fight.</b> The fish has <b>Distance</b> (how much Reel you need) and <b>Fight</b> (how many Fight cards it draws each time you flip).
    <ul><li>Play a card from your hand: add its Reel, add its own Tension, take away its Drag. The fish doesn't fight, unless its card says so.</li>
    <li>Or flip the top card of your deck: add its Reel, Tension and Drag, <b>and</b> the fish fights: draw as many Fight cards as its Fight number and add their tension. If your deck is empty, shuffle your discard pile to make a new deck, then flip.</li>
