@@ -331,6 +331,9 @@ body.my-turn #net-bar{background:#9a7420;box-shadow:0 0 0 2px #e2b24a,0 0 20px #
 .pile-modal{position:fixed;inset:0;z-index:80;background:rgba(10,16,23,.72);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
 .pile-modal>.box{max-width:900px;width:100%;cursor:default}.pile-modal h2{font-size:30px}
 .pile-modal{animation:fxin .25s ease-out}
+/* seats on the setup screen */
+.seat{display:grid;gap:6px}.seatkind{gap:4px}.seatkind button{min-height:34px;padding:0 10px;font-size:13px}.seatkind button.on{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.botbadge{display:inline-block;font:700 11px Rubik,sans-serif;background:var(--navy);color:var(--cream);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 /* Motion switch */
 #motion{min-height:38px;padding:0 12px;font:700 13px Rubik,sans-serif;background:transparent;color:var(--cream);border:1px solid #b59d6b66;box-shadow:none}
 #motion[aria-pressed=false]{color:#a99f8a}
@@ -767,13 +770,13 @@ const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const shuffle = a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const copies = list=>list.flatMap(d=>Array(d.copies).fill(d.id));
 
-let G = null, view = 'play', setupNames = ['Angler 1','Angler 2'], setupBiome = 'lake', setupOpts = {...OPTION_DEFAULTS};
+let G = null, view = 'play', setupBots = [], setupNames = ['Angler 1','Angler 2'], setupBiome = 'lake', setupOpts = {...OPTION_DEFAULTS};
 
 const P = ()=>G.players[G.cur];
 const O = ()=>G.opt;
 // online play (net.js): this screen's seat. null = everyone shares one screen; -1 = overseer (sees everything, can't act)
 let ME = null;
-const myTurn = ()=>ME==null||ME===G.cur;
+const myTurn = ()=>ME==null?!G.players[G.cur].bot:ME===G.cur;   // a bot's turn is nobody's to click
 const viewer = ()=>G.players[ME==null||ME<0?G.cur:ME];
 const onlineMine = ()=>ME!=null&&ME>=0&&G&&!G.over&&ME===G.cur;   // online: this screen's angler is up
 let pileOpen = null;   // the angler whose trophy pile is open on this screen (only their own)
@@ -1272,7 +1275,7 @@ const anyCard=id=>DEF[id]||GDEF[id];
 //  Only transform and opacity move (nothing filtered), so phones keep up.
 // =====================================================================
 let motionOn=(()=>{try{return localStorage.getItem('cr-motion')!=='off'}catch(e){return true}})();
-const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const lessMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):{matches:true};   // the balance sim runs without a browser
 const animOK=()=>motionOn&&!lessMotion.matches;
 let AP=null,clickSrc=null;
 const multiDiff=(a,b)=>{const c=b.slice();return a.filter(x=>{const k=c.indexOf(x);if(k<0)return true;c.splice(k,1);return false})};   // items of a not in b
@@ -1348,6 +1351,7 @@ function animRender(draw){
  AP=animState();
  if(old&&prev&&AP&&view==='play'&&prev.view==='play')try{animate(prev,AP,old)}catch(e){console.error(e)}
  clickSrc=null;
+ window.BOTS?.kick?.();   // a bot's turn starts itself
 }
 const app=document.getElementById('app');
 function render(){
@@ -1356,6 +1360,9 @@ function render(){
  animRender(()=>{app.innerHTML=view==='rules'?rulesView():view==='cards'?cardsView():(window.NET?.screen?.()??(G?(G.over?overView():playView()):setupView()))});
 }
 
+// bots: Easy plays like a casual angler, Medium pushes its luck, Hard builds its deck (the balance sim's strongest style)
+const BOT_LEVELS=[['','Person'],['easy','Easy bot'],['medium','Medium bot'],['hard','Hard bot']];
+const BOT_NAMES=['Skipper','Bonnie','Gus','Marge'];
 function setupView(){
  const opt=OPTION_DEFS.map(o=>`<span class="small"><b>${esc(o.label)}</b></span><div class="row">${o.choices.map(([v,l])=>`<button data-a="opt" data-i="${o.id}:${v}" class="${setupOpts[o.id]===v?'on':''}">${esc(l)}${v===o.def?' ✓':''}</button>`).join('')}</div>`).join('');
  return `<div class="box">
@@ -1364,7 +1371,7 @@ function setupView(){
   <h3 style="margin:14px 0 8px">1. Pick a biome</h3>
   <div class="biomes">${BIOMES.map(b=>`<div class="bpick${setupBiome===b.id?' on':''}">${cardHTML(BDEFS[b.id],{button:'pickBiome',i:b.id})}<span class="small ${setupBiome===b.id?'':'muted'}">${setupBiome===b.id?'▲ Chosen. ':''}${b.id==='lake'?'Suggested for a first game.':''}</span></div>`).join('')}</div>
   <h3 style="margin:16px 0 8px">2. Anglers</h3>
-  ${window.NET?.active?NET.seatsHTML():`<div style="display:grid;gap:8px;margin:0 0 10px;max-width:420px">${setupNames.map((n,i)=>`<input id="name${i}" value="${esc(n)}" aria-label="Player ${i+1} name">`).join('')}</div>
+  ${window.NET?.active?NET.seatsHTML():`<div style="display:grid;gap:8px;margin:0 0 10px;max-width:420px">${setupNames.map((n,i)=>`<div class="seat"><input id="name${i}" value="${esc(n)}" aria-label="Player ${i+1} name"><div class="row seatkind">${BOT_LEVELS.map(([k,l])=>`<button class="btnsm${(setupBots[i]||'')===k?' on':''}" data-a="seatBot" data-i="${i}:${k}">${l}</button>`).join('')}</div></div>`).join('')}</div>
   <div class="row"><button data-a="addp" ${setupNames.length>=4?'disabled':''}>Add player</button>
    <button data-a="rmp" ${setupNames.length<=1?'disabled':''}>Remove player</button>
    <span class="small muted">Pool: ${CONFIG.poolSize[setupNames.length]} fish face up.</span></div>`}
@@ -1397,7 +1404,7 @@ function playView(){
  const p=P(),T=G.T,mk=G.marker!=null?G.players[G.marker]:null;
  const leaders=G.awards.map(a=>{const w=awardWinner(a);return `${esc(ADEF[a].name)} (${ADEF[a].vp} VP: ${esc(ADEF[a].text.replace(/\.$/,'').toLowerCase())})${w?` · now ${esc(w.name)}`:''}`}).join('<br>');
  const status=`<div class="status">
-  <div class="box st-turn"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${onlineMine()?'Your turn!':ME!=null&&ME>=0?'Waiting for '+esc(p.name):esc(p.name)+'\'s turn'}</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
+  <div class="box st-turn"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${onlineMine()?'Your turn!':ME!=null&&ME>=0?'Waiting for '+esc(p.name):esc(p.name)+'\'s turn'}${p.bot?' <span class="botbadge">'+esc(p.bot)+' bot playing</span>':''}</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
   <div class="box"><span class="muted small">Awards (scored at the end)</span><div class="small">${leaders}</div></div>
   <div class="box" id="st-deck"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
  </div>`;
@@ -1519,10 +1526,10 @@ function legendHTML(){
 }
 function sideView(){
  const p=viewer(),gear=gearList(p);
- return `<div class="box"><h3>Trophy piles</h3><div class="pile">${G.players.map((q,i)=>`<span class="${i===G.cur?'cur':''}">${esc(q.name)}</span><b>${q.pile.length} card${q.pile.length===1?'':'s'}</b>`).join('')}</div>
+ return `<div class="box"><h3>Trophy piles</h3><div class="pile">${G.players.map((q,i)=>`<span class="${i===G.cur?'cur':''}">${esc(q.name)}${q.bot?'<span class="botbadge">'+esc(q.bot)+' bot</span>':''}</span><b>${q.pile.length} card${q.pile.length===1?'':'s'}</b>`).join('')}</div>
    <p class="small muted" style="margin:6px 0 0">VP stays secret until the end.</p></div>
   <div class="box"><h3>Catches <span class="small muted">kept fish are public</span></h3>${G.players.map(q=>`<div class="small"><b>${esc(q.name)}:</b> ${q.pile.filter(id=>FDEF[id]).map(f=>esc(FDEF[f].name)).join(', ')||'nothing kept yet'}${q.reserved.length?` · <i>Reserved: ${q.reserved.map(r=>esc(FDEF[r.fish].name)).join(', ')}</i>`:''}${q.held.length?` · <i>Still out there: ${q.held.map(h=>esc(FDEF[h.fish].name)).join(', ')}</i>`:''}</div>`).join('')}</div>
-  ${ME===-1?'':`<div class="box"><h3>${ME==null?esc(p.name)+"'s trophy pile":'Your trophy pile'}</h3>${p.pile.length?`<p class="small" style="margin:4px 0 8px">${p.pile.length} card${p.pile.length===1?'':'s'} · <b>${vpOf(p)} VP</b> so far. Only you can look.</p><button data-a="pile-open">Look at your trophy pile</button>`:'<p class="small muted">Empty so far.</p>'}</div>`}
+  ${ME===-1||p.bot?'':`<div class="box"><h3>${ME==null?esc(p.name)+"'s trophy pile":'Your trophy pile'}</h3>${p.pile.length?`<p class="small" style="margin:4px 0 8px">${p.pile.length} card${p.pile.length===1?'':'s'} · <b>${vpOf(p)} VP</b> so far. Only you can look.</p><button data-a="pile-open">Look at your trophy pile</button>`:'<p class="small muted">Empty so far.</p>'}</div>`}
   <div class="box"><details><summary>What the numbers and keywords mean</summary>${legendHTML()}</details></div>
   <div class="box"><h3>Log</h3><div class="log">${G.log.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>
   <div class="row"><button data-a="newgame">New game</button></div>`;
@@ -1615,13 +1622,16 @@ app.addEventListener('click',e=>{
  if(b.classList.contains('gcard'))clickSrc={rect:b.getBoundingClientRect(),html:b.outerHTML};
  if(a==='pile-stay')return;
  if(a==='pile-open'||a==='pile-close'){pileOpen=a==='pile-open'?(ME==null||ME<0?G.cur:ME):null;render();return}
+ if(G&&!G.over&&G.players[G.cur].bot&&typeof A[a]==='function'&&a!=='newgame')return;   // a bot is playing
  if(window.NET?.click?.(a,i,b))return;   // online play decides who may act, and re-renders itself
  if(a==='addp'){readNames();setupNames.push(`Angler ${setupNames.length+1}`)}
- else if(a==='rmp'){readNames();setupNames.pop()}
+ else if(a==='rmp'){readNames();setupNames.pop();setupBots.length=setupNames.length}
+ else if(a==='seatBot'){readNames();const [k,v]=String(i).split(':'),n=+k;setupBots[n]=v||null;
+  const nm=setupNames[n]||'';if(v&&(/^Angler \d$/.test(nm)||!nm))setupNames[n]=BOT_NAMES[n%4];else if(!v&&BOT_NAMES.includes(nm))setupNames[n]=`Angler ${n+1}`}
  else if(a==='pickBiome'){readNames();if(BDEFS[i])setupBiome=i}
  else if(a==='opt'){readNames();const [k,v]=String(i).split(':');if(k in setupOpts)setupOpts[k]=v}
  else if(a==='optReset'){readNames();setupOpts={...OPTION_DEFAULTS}}
- else if(a==='start'){readNames();newGame(setupNames,{biome:setupBiome,...setupOpts})}
+ else if(a==='start'){readNames();newGame(setupNames,{biome:setupBiome,...setupOpts});G.players.forEach((p,k)=>{if(setupBots[k])p.bot=setupBots[k]})}
  else if(a==='copycsv'){navigator.clipboard?.writeText(document.getElementById('csv').value).then(()=>{document.getElementById('copied').textContent='Copied.'},()=>{document.getElementById('copied').textContent='Copy was blocked: select the text box and copy by hand.'});return}
  else if(a==='pall'){printAll=!printAll}
  else if(a==='printnow'){window.print();return}
@@ -1635,12 +1645,14 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&pileOpen!=null){pileOpen=nul
 // the online build's net.js reaches the game through this (unused on one shared screen)
 window.CR={get G(){return G},set G(v){G=v},get ME(){return ME},set ME(v){ME=v},get setupNames(){return setupNames},set setupNames(v){setupNames=v},
  get setupBiome(){return setupBiome},set setupBiome(v){if(BDEFS[v])setupBiome=v},get setupOpts(){return setupOpts},set setupOpts(v){setupOpts={...OPTION_DEFAULTS,...v}},get view(){return view},
- A,render,newGame,readNames,cardHTML,esc,DEF,GDEF,FDEF,ADEF,BDEFS,VPCARD,vpOf,lineOf,gearList,gearSum};
+ A,render,newGame,readNames,cardHTML,esc,DEF,GDEF,FDEF,ADEF,BDEFS,VPCARD,vpOf,lineOf,gearList,gearSum,BOT_NAMES,
+ TL:{get G(){return G},set G(v){G=v},A,P,CONFIG,OPTION_DEFS,OPTION_DEFAULTS,KEYWORDS,STARTER,TACKLE,EXTRA,GEAR,SNAP,FIGHT,AWARDS,WEATHER,BIOMES,FISH,DEF,GDEF,SDEF,ADEF,FDEF,FCDEF,BDEFS,WEDEF,
+  money,priceOf,gearPrice,gearOut,canPlay,canPlayNow,castNeed,reachFor,canReach,lureLeft,castNow,lineOf,castBonus,lureBonus,distOf,fightOf,sellOf,poolSize,vpOf,fishCount,isFish,awardWinner,awardScore,oweCodes,fightCodes,kwOf,handSize,lbOf}};
 // Motion switch
-{const m=document.getElementById('motion');if(m){const show=()=>{m.textContent=motionOn?'Motion on':'Motion off';m.setAttribute('aria-pressed',String(motionOn))};show();
+if(document.querySelector){const m=document.getElementById('motion');if(m){const show=()=>{m.textContent=motionOn?'Motion on':'Motion off';m.setAttribute('aria-pressed',String(motionOn))};show();
  m.onclick=()=>{motionOn=!motionOn;try{localStorage.setItem('cr-motion',motionOn?'on':'off')}catch(e){}show()}}}
 // header logo (the ribbon from the card backs); the words stay if the picture is missing
-{const h=document.querySelector('header h1'),im=h&&h.querySelector('.logo');if(im){im.onload=()=>{im.hidden=false;h.classList.add('has-logo')};im.src=ART_BASE+'ui_logo.webp'}}
+if(document.querySelector){const h=document.querySelector('header h1'),im=h&&h.querySelector('.logo');if(im){im.onload=()=>{im.hidden=false;h.classList.add('has-logo')};im.src=ART_BASE+'ui_logo.webp'}}
 // keep the game through page reloads
 window.claude?.hot?.snapshot?.(()=>({G,setupNames,setupBiome,setupOpts}));
 function start(d){if(d&&d.G&&d.G.v==='fp1')G=d.G;if(d&&d.setupNames)setupNames=d.setupNames;if(d&&d.setupBiome)setupBiome=d.setupBiome;if(d&&d.setupOpts)setupOpts={...OPTION_DEFAULTS,...d.setupOpts};route()}
@@ -1650,5 +1662,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/mqtt@5.18.1/dist/mqtt.min.js"></script>
 <script src="net.js"></script>
+<script src="bots.js"></script>
+<script src="botplay.js"></script>
 </body>
 </html>

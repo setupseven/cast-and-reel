@@ -40,7 +40,7 @@ const load=()=>{try{return JSON.parse(sessionStorage.getItem(LS)||'null')||{}}ca
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const save=()=>{try{const d={name:N.name,lastCode:N.code};
- if(N.mode==='host')Object.assign(d,{mode:'host',code:N.code,role:N.role,seats:N.seats.map(s=>({name:s.name,host:!!s.host})),G:CR.G,biome:CR.setupBiome,opts:CR.setupOpts});
+ if(N.mode==='host')Object.assign(d,{mode:'host',code:N.code,role:N.role,seats:N.seats.map(s=>({name:s.name,host:!!s.host,bot:s.bot||null})),G:CR.G,biome:CR.setupBiome,opts:CR.setupOpts});
  if(N.mode==='client')Object.assign(d,{mode:'client',code:N.code,role:N.role});
  sessionStorage.setItem(LS,JSON.stringify(d));lsSet(LS+'-name',N.name);if(d.mode==='host')lsSet(LS+'-hosted',{...d,at:Date.now()})}catch(e){}};
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,20);
@@ -77,7 +77,7 @@ function waitView(){
  return `<div class="box"><h2 style="font-size:28px;margin-bottom:6px">Game ${esc(N.code)}</h2>
   ${!L?`<p>${esc(N.msg||'Connecting to the host…')}</p>`:`<p>${N.role==='watch'?'You are the overseer: you will see every hand and deck.':'You are in. Waiting for the host to start.'}</p>
   <p class="small muted">Biome: <b>${esc((CR.BDEFS[L.biome]||{}).name||'')}</b></p>
-  <h3 style="margin:10px 0 6px">Anglers</h3>${L.seats.map((s,i)=>`<div>${dot(s.online)} ${esc(s.name)}${i===L.you?' (you)':''}${s.host?' · host':''}</div>`).join('')}
+  <h3 style="margin:10px 0 6px">Anglers</h3>${L.seats.map((s,i)=>`<div>${dot(s.online)} ${esc(s.name)}${i===L.you?' (you)':''}${s.host?' · host':''}${s.bot?' · '+esc(s.bot)+' bot':''}</div>`).join('')}
   ${L.watchers?`<p class="small muted">${L.watchers} watching</p>`:''}`}
   ${N.msg&&L?`<div class="note">${esc(N.msg)}</div>`:''}
   <div class="row" style="margin-top:12px"><button data-a="net-leave">Leave</button></div></div>`;
@@ -89,7 +89,8 @@ const dot=on=>`<span class="net-dot${on?' on':''}" title="${on?'online':'offline
 function seatsHTML(){
  return `<div class="net-invite box"><div><span class="small muted">Game code</span><b class="net-code">${esc(N.code)}</b></div>
    <div class="row"><button data-a="net-copy">${navigator.share?'Share invite':'Copy invite link'}</button><span id="net-copied" class="small muted"></span></div></div>
-  <div style="margin:8px 0">${N.seats.map((s,k)=>`<div class="row" style="gap:6px;min-height:36px">${dot(s.host||!!s.conn)} <b>${esc(s.name)}</b>${s.host?' <span class="small muted">(you, host)</span>':`<button class="btnsm" data-a="net-kick" data-i="${k}">Remove</button>`}</div>`).join('')||'<p class="muted">No anglers yet. Send the code.</p>'}
+  <div style="margin:8px 0">${N.seats.map((s,k)=>`<div class="row" style="gap:6px;min-height:36px">${dot(s.host||!!s.conn||!!s.bot)} <b>${esc(s.name)}</b>${s.bot?' <span class="botbadge">'+esc(s.bot)+' bot</span>':''}${s.host?' <span class="small muted">(you, host)</span>':`<button class="btnsm" data-a="net-kick" data-i="${k}">Remove</button>`}</div>`).join('')||'<p class="muted">No anglers yet. Send the code.</p>'}
+  <div class="row" style="gap:6px;margin:4px 0 6px"><span class="small"><b>Add a bot:</b></span>${['easy','medium','hard'].map(l=>`<button class="btnsm" data-a="net-addbot" data-i="${l}" ${N.seats.length>=MAXP?'disabled':''}>${l[0].toUpperCase()+l.slice(1)}</button>`).join('')}</div>
   <p class="small muted">${N.seats.length} of ${MAXP} anglers${N.watchers?` · ${N.watchers} watching`:''}${N.role==='watch'?' · you are watching as overseer':''}. Turn order follows this list.</p></div>`;
 }
 // overseer: every angler's hand, deck, discard, gear and trophy pile
@@ -138,12 +139,14 @@ function netAction(a,i){
  const needName=()=>{if(N.name)return false;N.msg='Type your name first.';rerender();return true};
  if(a==='net-host'||a==='net-hostwatch'){if(needName())return;host(a==='net-hostwatch'?'watch':'player')}
  else if(a==='net-join'||a==='net-watch'){if(needName())return;const c=(cd?.value||'').toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==4){N.msg='The code has 4 letters.';rerender();return}join(c,a==='net-watch'?'watch':'player')}
- else if(a==='net-resume'){const h=lsGet(LS+'-hosted');if(!h)return;N.code=h.code;N.role=h.role||'player';N.seats=(h.seats||[]).map(s=>({name:s.name,host:s.host}));CR.G=h.G||null;if(h.biome)CR.setupBiome=h.biome;if(h.opts)CR.setupOpts=h.opts;host(N.role,true)}
+ else if(a==='net-resume'){const h=lsGet(LS+'-hosted');if(!h)return;N.code=h.code;N.role=h.role||'player';N.seats=(h.seats||[]).map(s=>({name:s.name,host:s.host,bot:s.bot||null}));CR.G=h.G||null;if(h.biome)CR.setupBiome=h.biome;if(h.opts)CR.setupOpts=h.opts;host(N.role,true)}
  else if(a==='net-local'){N.mode='local';CR.ME=null;rerender()}
  else if(a==='net-leave'){if(N.mode==='host'&&CR.G&&!CR.G.over&&!confirm('Leave this game? It ends for everyone.'))return;leave()}
  else if(a==='net-copy'){const link=inviteLink(),out=document.getElementById('net-copied');
   if(navigator.share)navigator.share({title:'Cast & Reel',text:`Join my Cast & Reel game: code ${N.code}`,url:link}).catch(()=>{});
   else navigator.clipboard?.writeText(link).then(()=>{if(out)out.textContent='Copied.'},()=>{if(out)out.textContent=link})}
+ else if(a==='net-addbot'&&N.mode==='host'&&!CR.G&&N.seats.length<MAXP&&['easy','medium','hard'].includes(i)){
+  const used=N.seats.map(s=>s.name),nm=CR.BOT_NAMES.find(n=>!used.includes(n))||'Bot '+(N.seats.length+1);N.seats.push({name:nm,bot:i});rerender();broadcast();save()}
  else if(a==='net-kick'&&N.mode==='host'){const s=N.seats[+i];if(!s||s.host)return;if(s.conn){send({t:'kicked'},s.conn);s.conn.close()}N.seats.splice(+i,1);reseat();rerender();broadcast();save()}
 }
 
@@ -178,7 +181,8 @@ function hostMsg(conn,m){
   const name=cleanName(m.name)||'Angler',G=CR.G;
   if(m.role==='watch'){conns.set(conn,{seat:-1,heard:Date.now()});N.watchers=countWatchers()}
   else{
-   let k=N.seats.findIndex(s=>!s.host&&s.name.toLowerCase()===name.toLowerCase());
+   let k=N.seats.findIndex(s=>!s.host&&!s.bot&&s.name.toLowerCase()===name.toLowerCase());
+if(k<0&&N.seats.some(s=>s.bot&&s.name.toLowerCase()===name.toLowerCase())){send({t:'reject',why:`A bot is called ${name} in that game. Pick another name.`},conn);return}
    // the same name coming back (a reload, a new tab, a dropped phone) takes over its seat; the old link is closed
    if(k>=0&&N.seats[k].conn&&N.seats[k].conn!==conn){const old=N.seats[k].conn;N.seats[k].conn=null;conns.delete(old);try{old.close()}catch(e){}}
    if(k<0){
@@ -207,17 +211,18 @@ function reseat(){conns.forEach((v,c)=>{if(v.seat>=0)v.seat=N.seats.findIndex(s=
 function startGame(){
  if(!N.seats.length)return;
  CR.newGame(N.seats.map(s=>s.name),{biome:CR.setupBiome,...CR.setupOpts});
+ N.seats.forEach((s,k)=>{if(s.bot)CR.G.players[k].bot=s.bot});
  CR.ME=myHostSeat();rerender();broadcast();save();
 }
 function broadcast(){
  if(N.mode!=='host')return;
- const seats=N.seats.map(s=>({name:s.name,host:!!s.host,online:!!(s.host||s.conn)}));
+ const seats=N.seats.map(s=>({name:s.name,host:!!s.host,bot:s.bot||null,online:!!(s.host||s.conn||s.bot)}));
  N.seq=Math.max((N.seq||0)+1,Date.now());   // keeps rising even after the host reloads
  const base={t:'sync',seq:N.seq,code:N.code,G:CR.G,seats,watchers:N.watchers,biome:CR.setupBiome};
  conns.forEach((v,c)=>{if(c.open)send({...base,you:v.seat},c)});
  bar();
 }
-function sendSync(c,v){const seats=N.seats.map(s=>({name:s.name,host:!!s.host,online:!!(s.host||s.conn)}));
+function sendSync(c,v){const seats=N.seats.map(s=>({name:s.name,host:!!s.host,bot:s.bot||null,online:!!(s.host||s.conn||s.bot)}));
  send({t:'sync',seq:N.seq||0,code:N.code,G:CR.G,seats,watchers:N.watchers,biome:CR.setupBiome,you:v.seat},c)}
 const send=(m,c=N.conn)=>{try{if(c&&c.open)c.send(m)}catch(e){console.error(e)}};
 
@@ -325,7 +330,7 @@ function boot(){
  const d=load();N.name=d.name||lsGet(LS+'-name')||'';
  if(typeof Peer==='undefined'&&!hasRelay()){N.mode='local';N.msg='';rerender();
   const el=document.createElement('div');el.id='net-bar';el.innerHTML='<span>Online play could not load (no internet?). Playing on this screen.</span>';document.body.appendChild(el);return}
- if(d.mode==='host'&&d.code){N.code=d.code;N.role=d.role||'player';N.seats=(d.seats||[]).map(s=>({name:s.name,host:s.host}));
+ if(d.mode==='host'&&d.code){N.code=d.code;N.role=d.role||'player';N.seats=(d.seats||[]).map(s=>({name:s.name,host:s.host,bot:s.bot||null}));
   if(d.G)CR.G=d.G;if(d.biome)CR.setupBiome=d.biome;if(d.opts)CR.setupOpts=d.opts;
   host(N.role,true);return}
  if(d.mode==='client'&&d.code){join(d.code,d.role||'player');return}
@@ -342,7 +347,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
  if(N.mode==='client'&&N.peer&&N.peer.disconnected&&!N.peer.destroyed)try{N.peer.reconnect()}catch(e){}
  if(N.mode==='host'&&N.peer&&N.peer.disconnected&&!N.peer.destroyed)try{N.peer.reconnect()}catch(e){}
  if(N.mode==='host'&&hasRelay()&&!(N.relays||[]).some(c=>c.connected))hostRelay()});
-window.NET={get active(){return N.mode==='host'},screen,seatsHTML,extra,click,
+window.NET={get active(){return N.mode==='host'},get mode(){return N.mode},sync(skipSave){broadcast();if(!skipSave)save()},screen,seatsHTML,extra,click,
  debug:()=>({mode:N.mode,via:N.via,conn:!!N.conn,seq:N.seq,heardAgo:Date.now()-(N.heard||0),msg:N.msg,relays:(N.relays||[]).map(c=>c.connected),rconns:N.rconns?[...N.rconns.keys()]:[],conns:[...conns.values()].map(v=>({seat:v.seat,ago:Date.now()-v.heard}))})};
 boot();
 })();
