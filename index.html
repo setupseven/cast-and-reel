@@ -315,12 +315,48 @@ input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 @container (max-width:520px){.gear .cards{flex-wrap:wrap}.gear .gcard,.gear .gslot{--u:min(.62mm,calc((100cqw - 20px)/189))}.gslot{font-size:13px}}
 textarea{background:#fffaf0;color:var(--ink);border-color:var(--tan)}
 details summary{color:var(--navy)}
+/* Fight cards: earlier ones overlap on the left (each shows its Tension edge), the ones just drawn spread out on the right */
+.fpile{display:flex;align-items:flex-start;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+.fstack{display:flex;padding-right:4px}
+.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 26px)}
+.fstack .gcard{box-shadow:-3px 0 6px rgba(0,0,0,.18);border-radius:calc(3*var(--u))}
+@media(max-width:600px){.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 20px)}}
+/* Motion switch */
+#motion{min-height:38px;padding:0 12px;font:700 13px Rubik,sans-serif;background:transparent;color:var(--cream);border:1px solid #b59d6b66;box-shadow:none}
+#motion[aria-pressed=false]{color:#a99f8a}
+/* animations: transform and opacity only */
+.fx-flip{animation:fxflip .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fxflip{from{transform:perspective(700px) rotateY(85deg) translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+.fx-up{animation:fxup .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fxup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.fx-swim{animation:fxswim .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fxswim{from{transform:translateX(70px) rotate(2deg);opacity:0}to{transform:none;opacity:1}}
+.fx-in{animation:fxin .4s ease-out both}
+@keyframes fxin{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.fx-shake{animation:fxshake .5s cubic-bezier(.36,.07,.19,.97)}
+@keyframes fxshake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-8px)}40%,60%{transform:translateX(8px)}}
+.stage.fx-shake::before{content:"";position:absolute;inset:0;border-radius:6px;background:#d2473433;animation:fxflash .7s ease-out forwards;pointer-events:none;
+ width:auto;height:auto;top:0;left:0;border:0;transform:none}
+@keyframes fxflash{from{opacity:1}to{opacity:0}}
+.fx-land{position:relative;overflow:hidden;animation:fxland .8s cubic-bezier(.2,.8,.2,1)}
+@keyframes fxland{0%{transform:none}35%{transform:translateY(-14px) scale(1.04)}100%{transform:none}}
+.fx-shine{position:absolute;inset:0;z-index:5;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.7) 50%,transparent 65%);animation:fxshine 1.1s ease-out .15s both}
+@keyframes fxshine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+.fx-pulse{animation:fxpulse .7s ease-out}
+@keyframes fxpulse{0%{transform:none}40%{transform:scale(1.025)}100%{transform:none}}
+.fx-ghost{position:fixed;z-index:60;pointer-events:none;margin:0}.fx-ghost>*{margin:0}
+/* the turn ribbon, cut like the logo's banner */
+.fx-ribbon{position:fixed;left:0;right:0;top:96px;z-index:70;display:flex;justify-content:center;pointer-events:none;animation:fxrib 1.8s cubic-bezier(.3,.7,.3,1) both}
+.fx-ribbon span{background:linear-gradient(#fbf6ea,var(--parch2));color:var(--navy);font:800 clamp(22px,4vw,30px) Rubik,sans-serif;padding:10px 56px;
+ border-top:3px double var(--tan);border-bottom:3px double var(--tan);clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+@keyframes fxrib{0%{transform:translateX(-110vw)}22%,78%{transform:none}100%{transform:translateX(110vw)}}
+@media(prefers-reduced-motion:reduce){[class*=fx-]{animation:none!important}.fx-ribbon,.fx-ghost,.fx-shine{display:none}}
 </style>
 </head>
 <body>
 <header>
  <h1><img class="logo" alt="" hidden><span class="logo-tx">Cast &amp; <span>Reel</span></span></h1>
- <nav id="nav"><a href="#play">Play</a><a href="#rules">Rules</a><a href="#cards">Card sheet</a></nav>
+ <nav id="nav"><a href="#play">Play</a><a href="#rules">Rules</a><a href="#cards">Card sheet</a><button id="motion" type="button" aria-pressed="true">Motion on</button></nav>
 </header>
 <main id="app"><p>Loading the pool…</p></main>
 
@@ -1167,7 +1203,7 @@ const KW_RE = new RegExp('^('+KW_NAMES.map(n=>n.replace(/ /g,'\\s')).join('|')+'
 const kw=t=>esc(t).replace(/\bBrawler: it fights\b/g,`<b class="kw kw-any">Brawler:</b> it <b class="kw kw-fight">fights</b>`).replace(KW_RE,(m,n)=>`<b class="kw kw-any">${n}:</b>`).replace(/\b(?:(Cast|Fight|Shop) or )?(Cast|Fight|Shop|Any time):/g,(m,a,w)=>(a?`<b class="kw kw-${a.toLowerCase()}">${a}</b> or `:'')+`<b class="kw kw-${w.split(' ')[0].toLowerCase()}">${w}:</b>`);
 function cardHTML(d,o={}){
  const tag=o.button?'button':'div';
- return `<${tag} class="gcard${o.mini?' mini':''}" ${o.button?`data-a="${o.button}" data-i="${o.i??''}" ${o.disabled?'disabled':''}`:''}>${printCard(d,o)}</${tag}>`;
+ return `<${tag} class="gcard${o.mini?' mini':''}${o.cls?' '+o.cls:''}"${o.cls?` data-id="${esc(d.id)}"`:''} ${o.button?`data-a="${o.button}" data-i="${o.i??''}" ${o.disabled?'disabled':''}`:''}>${printCard(d,o)}</${tag}>`;
 }
 const hooksHTML=h=>'🪝'.repeat(h)+`<span class="hk0">${'🪝'.repeat(3-h)}</span>`;
 
@@ -1216,10 +1252,95 @@ const anyCard=id=>DEF[id]||GDEF[id];
 // =====================================================================
 //  VIEWS
 // =====================================================================
+// =====================================================================
+//  ANIMATIONS. After each redraw, compare the table with the one before and move only what just changed:
+//  Fight cards flip in and the gauges fill, snaps shake, landed fish shine, pool fish swim in and out,
+//  played cards slide up from the hand, bought cards fly to the discard pile, a ribbon names whose turn it is,
+//  and the trophy piles flip over at the end. Off with the Motion switch, or when the device asks for less motion.
+//  Only transform and opacity move (nothing filtered), so phones keep up.
+// =====================================================================
+let motionOn=(()=>{try{return localStorage.getItem('cr-motion')!=='off'}catch(e){return true}})();
+const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const animOK=()=>motionOn&&!lessMotion.matches;
+let AP=null,clickSrc=null;
+const multiDiff=(a,b)=>{const c=b.slice();return a.filter(x=>{const k=c.indexOf(x);if(k<0)return true;c.splice(k,1);return false})};   // items of a not in b
+function animState(){if(!G)return null;const T=G.T;return {cur:G.cur,turnNo:G.turnNo,phase:G.phase,over:G.over,pulls:T.pulls.length,played:T.played.length,flipped:T.flipped.length,
+ pool:G.pool.slice(),market:G.market.slice(),gearMarket:G.gearMarket.slice(),fish:T.fish,view}}
+function animBefore(){const old={meters:{},pool:[]};
+ app.querySelectorAll('.meter').forEach(m=>{const i=m.querySelector('i');if(i)old.meters[m.classList.contains('m-ten')?'ten':'reel']=i.style.width});
+ app.querySelectorAll('.pool .pslot[data-f]').forEach(s=>old.pool.push({f:s.dataset.f,rect:s.getBoundingClientRect(),html:s.outerHTML,used:false}));
+ return old}
+const cls=(el,c,delay=0)=>{if(!el)return;el.style.animationDelay=delay+'ms';el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
+function gauge(el,from,delay){if(!el||from==null||from===el.style.width)return;const to=el.style.width;
+ el.style.transition='none';el.style.width=from;void el.offsetWidth;el.style.transition=`width .5s cubic-bezier(.3,.7,.2,1) ${delay}ms`;el.style.width=to}
+function ghost(html,rect,frames,ms){const g=document.createElement('div');g.className='fx-ghost';g.innerHTML=html;
+ Object.assign(g.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});document.body.appendChild(g);
+ g.animate(frames,{duration:ms,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>g.remove()}
+function ribbon(text){document.querySelectorAll('.fx-ribbon').forEach(x=>x.remove());
+ const r=document.createElement('div');r.className='fx-ribbon';r.setAttribute('aria-hidden','true');r.innerHTML=`<span>${esc(text)}</span>`;document.body.appendChild(r);
+ setTimeout(()=>r.remove(),1900)}
+function animate(prev,n,old){
+ if(n.over){if(!prev.over)endAnim();return}
+ const stage=app.querySelector('.stage'),sameTurn=prev.turnNo===n.turnNo;
+ // whose turn: a ribbon across the top
+ if(!sameTurn){ribbon(ME!=null&&ME>=0?(ME===G.cur?'Your turn':`${P().name}'s turn`):`${P().name}'s turn`)}
+ // pool: fish that left swim off to the left; new fish swim in from the right
+ const gone=multiDiff(prev.pool,n.pool),came=multiDiff(n.pool,prev.pool);
+ let hooked=n.fish&&n.fish!==prev.fish?n.fish:null;
+ gone.forEach(f=>{if(f===hooked){hooked=null;return}const o=old.pool.find(x=>x.f===f&&!x.used);if(!o)return;o.used=true;
+  ghost(o.html,o.rect,[{transform:'none',opacity:1},{transform:'translateX(-90px) rotate(-3deg)',opacity:0}],520)});
+ const slots=[...app.querySelectorAll('.pool .pslot[data-f]')];let k=0;
+ came.forEach(f=>{for(let j=slots.length-1;j>=0;j--)if(slots[j].dataset.f===f&&!slots[j].dataset.fx){slots[j].dataset.fx=1;cls(slots[j],'fx-swim',140+k++*160);break}});
+ if(!sameTurn)return;
+ // a card played from the hand slides up to where it lands
+ if(n.played>prev.played){const el=[...app.querySelectorAll('.is-pl')].pop();
+  if(el&&clickSrc){const a=clickSrc.rect,b=el.getBoundingClientRect(),s=a.width/b.width;
+   el.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${s})`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'})}
+  else cls(el,'fx-up')}
+ // a card flipped off the deck turns over
+ if(n.flipped>prev.flipped)cls([...app.querySelectorAll('.is-fl')].pop(),'fx-flip');
+ // Fight cards flip in one by one, then Tension fills
+ const nf=n.pulls-prev.pulls,step=200;
+ if(nf>0){const fc=[...app.querySelectorAll('.is-fc')];fc.slice(-nf).forEach((el,j)=>cls(el,'fx-flip',(n.flipped>prev.flipped?260:0)+j*step))}
+ const delay=nf>0?(n.flipped>prev.flipped?260:0)+nf*step+120:0;
+ gauge(app.querySelector('.m-reel i'),old.meters.reel,0);gauge(app.querySelector('.m-ten i'),old.meters.ten,delay);
+ // snap: a jolt and a red flash, then the Snap card turns over
+ if(prev.phase!=='snap'&&n.phase==='snap'&&stage){cls(stage,'fx-shake');cls(stage.querySelector('.gcard'),'fx-flip',380)}
+ // landed: the fish lifts with a shine
+ if(prev.phase==='fight'&&n.phase==='landed'&&stage){const f=stage.querySelector('.gcard');if(f){cls(f,'fx-land');const sh=document.createElement('span');sh.className='fx-shine';f.appendChild(sh);setTimeout(()=>sh.remove(),1300)}
+  cls(app.querySelector('.m-reel'),'fx-pulse',300)}
+ // shop: a bought card flies to the discard pile; new shop cards fade in
+ if(prev.phase==='shop'&&n.phase==='shop'){
+  const bought=multiDiff(prev.market,n.market).length+multiDiff(prev.gearMarket,n.gearMarket).length;
+  if(bought&&clickSrc&&clickSrc.html){const t=document.getElementById('st-deck'),a=clickSrc.rect,b=t?t.getBoundingClientRect():{left:a.left,top:-200,width:a.width,height:a.height};
+   ghost(clickSrc.html,a,[{transform:'none',opacity:1},{transform:`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+b.height/2-a.top-a.height/2}px) scale(.25)`,opacity:.15}],620)}
+  let q=0;const fresh=[...multiDiff(n.market,prev.market),...multiDiff(n.gearMarket,prev.gearMarket)];
+  [...app.querySelectorAll('.is-mk')].forEach(el=>{const id=el.dataset.id;const j=fresh.indexOf(id);if(j>=0){fresh.splice(j,1);cls(el,'fx-in',q++*90)}});
+ }
+}
+// the end: trophy piles turn over card by card, the VP count up, then the winner
+function endAnim(){
+ document.querySelectorAll('.fx-ribbon').forEach(x=>x.remove());
+ const rows=[...app.querySelectorAll('.over-row')];let t=300;
+ const win=app.querySelector('.fx-win');if(win)win.style.opacity=0;
+ rows.forEach(r=>{const cards=[...r.querySelectorAll('.gcard')],v=r.querySelector('.vpn'),total=+v.dataset.v,start=t;
+  cards.forEach((c,j)=>cls(c,'fx-flip',start+j*110));
+  const dur=Math.max(400,cards.length*110);v.textContent='0';
+  setTimeout(()=>{const t0=performance.now();const tick=now=>{const p=Math.min(1,(now-t0)/dur);v.textContent=Math.round(total*p);if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)},start);
+  t+=dur+250});
+ if(win)setTimeout(()=>{win.style.opacity='';cls(win,'fx-in')},t);
+}
+function animRender(draw){
+ const old=animOK()?animBefore():null,prev=AP;
+ draw();
+ AP=animState();
+ if(old&&prev&&AP&&view==='play'&&prev.view==='play')try{animate(prev,AP,old)}catch(e){console.error(e)}
+ clickSrc=null;
+}
 const app=document.getElementById('app');
 function render(){
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
- app.innerHTML=view==='rules'?rulesView():view==='cards'?cardsView():(window.NET?.screen?.()??(G?(G.over?overView():playView()):setupView()));
+ animRender(()=>{app.innerHTML=view==='rules'?rulesView():view==='cards'?cardsView():(window.NET?.screen?.()??(G?(G.over?overView():playView()):setupView()))});
 }
 
 function setupView(){
@@ -1246,7 +1367,7 @@ function poolView(){
   const need=castNeed(f),r=reachFor(f),ok=cast&&!busy&&r>=need;
   const btns=!cast?'':T.reserving?`<button class="pri" data-a="reserveAt" data-i="${i}">Put it on Reserve</button>`:
    `<button class="pri" data-a="castAt" data-i="${i}" ${ok?'':'disabled'}>Cast at it (${r} of ${need})</button><button data-a="lure" data-i="${i}" ${lureLeft()>0&&!busy&&!FDEF[f].wary?'':'disabled'}>${FDEF[f].wary?'Wary: can\'t lure':'Lure it away'}</button>`;
-  return `<div class="pslot">${cardHTML(FDEF[f],{live:true})}<div class="row">${btns}</div></div>`}).join('');
+  return `<div class="pslot" data-f="${esc(f)}">${cardHTML(FDEF[f],{live:true})}<div class="row">${btns}</div></div>`}).join('');
  const online=G.out&&T.fish&&T.fromPool?`<div class="pslot"><div class="pempty">${esc(FDEF[T.fish].name)} is on ${esc(p.name)}'s line.</div></div>`:'';
  const mine=p.reserved.map((r,k)=>{const ok=cast&&!busy&&r.turn!==G.turnNo&&canReach(r.fish);
   return `<div class="pslot">${cardHTML(FDEF[r.fish],{live:true,tag:'Reserved'})}<div class="row">${cast?`<button class="pri" data-a="castReserved" data-i="${k}" ${ok?'':'disabled'}>${r.turn===G.turnNo?'Reserved this turn':`Cast at it (${reachFor(r.fish)} of ${castNeed(r.fish)})`}</button><button data-a="giveUp" data-i="${k}" ${busy?'disabled':''}>Give it up</button>`:''}</div></div>`}).join('');
@@ -1265,7 +1386,7 @@ function playView(){
  const status=`<div class="status">
   <div class="box"><span class="muted small">Round ${G.round} of ${G.rounds} · ${hourName(G.round)}</span><b>${esc(p.name)}'s turn</b>${mk?`<span class="small"><span class="marker">LURE 1</span> ${esc(mk.name)}${O().marker==='round'?' (this round)':O().marker==='rotate'?' (starts this round)':''}</span>`:''}</div>
   <div class="box"><span class="muted small">Awards (scored at the end)</span><div class="small">${leaders}</div></div>
-  <div class="box"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
+  <div class="box" id="st-deck"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
  </div>`;
  return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${stepsHTML()}${stageView()}</div></div>${myTurn()?handView():waitHandView()}${ME===-1?'':gearView(viewer(),ME==null||ME===G.cur?viewer().name+"'s gear":'Your gear')}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>`;
 }
@@ -1289,8 +1410,9 @@ function stageView(){
  const p=P(),T=G.T;
  const fc=G.phase==='fight'?fightCodes():[];
  const fbtn=(c,id)=>fc.includes(c)&&T.untangling==null&&DEF[id].untangle&&p.hand.length?{button:'untangleF',i:c}:{};   // a Tangle in the fight: pay with a card from the hand
- const fightPile=()=>{const n=T.lastPull.length,L=T.pulls.length;return L?`<p class="small muted">Fight cards this turn (tension ${T.pulls.reduce((a,x)=>a+FCDEF[x].value,0)} from the fish):</p><div class="cards" style="margin-bottom:8px">${T.pulls.map((x,j)=>cardHTML(FCDEF[x],{mini:true,tag:j>=L-n?'just now':''})).join('')}</div>`:''};
- const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',...fbtn('f'+j,id)})).join('')}</div>`:'');
+ const fightPile=()=>{const n=T.lastPull.length,L=T.pulls.length;if(!L)return '';const old=T.pulls.slice(0,L-n),now=T.pulls.slice(L-n);
+  return `<p class="small muted">Fight cards this turn: tension ${T.pulls.reduce((a,x)=>a+FCDEF[x].value,0)} from the fish${old.length?` · ${old.length} earlier, stacked`:''}</p><div class="fpile">${old.length?`<div class="fstack">${old.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc'})).join('')}</div>`:''}<div class="cards fnew">${now.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc',tag:'just now'})).join('')}</div></div>`};
+ const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',cls:'is-pl',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',cls:'is-fl',...fbtn('f'+j,id)})).join('')}</div>`:'');
  if(G.phase==='cast'){
   const mkOk=O().marker!=='off'&&G.marker===G.cur&&!G.markerUsed&&!T.mk,dl=O().discardLure,dlOk=dl!=='off'&&!(dl==='once'&&T.discLureN>=1)&&p.hand.length;
   return `<h2>Cast</h2><p>Play cards from your hand for <b>Cast</b> and <b>Lure</b>. Spend Lure to make pool fish swim off (a new one shows up each time), then cast at a fish whose Cast you reach. Cards you keep can be played in the fight, or pay their $ at the shop.</p>
@@ -1299,7 +1421,7 @@ function stageView(){
    ${T.discLurePick?`<div class="note"><b>Discard a card for Lure 1:</b> click a card in your hand. <button class="btnsm" data-a="discLureCancel">Never mind</button></div>`:''}
    ${T.peek&&p.deck.length&&myTurn()?`<div class="note"><b>Top of your deck:</b><div class="cards" style="margin:8px 0">${cardHTML(DEF[p.deck.at(-1)],{mini:true,nocost:true})}</div><div class="row"><button data-a="peekKeep">Leave it on top</button><button data-a="peekToss">Discard it</button></div></div>`:''}
    ${T.scout&&G.fishDeck.length&&myTurn()?`<div class="note"><b>Top card of the fish deck</b> (the next fish to show up):<div class="cards" style="margin:8px 0">${cardHTML(FDEF[G.fishDeck.at(-1)],{mini:true,live:true})}</div><div class="row"><button data-a="scoutKeep">Leave it on top</button><button data-a="scoutBottom">Put it on the bottom</button></div></div>`:''}
-   ${T.played.length?`<div class="cards">${T.played.map(id=>cardHTML(DEF[id],{mini:true,nocost:true})).join('')}</div>`:''}
+   ${T.played.length?`<div class="cards">${T.played.map(id=>cardHTML(DEF[id],{mini:true,nocost:true,cls:'is-pl'})).join('')}</div>`:''}
    <div class="row" style="margin-top:12px">${mkOk?`<button data-a="marker"><span class="marker">LURE 1</span> Use the marker: +1 Lure</button>`:''}${dlOk?`<button data-a="discardLure" ${T.discLurePick?'disabled':''}>Discard a card: Lure 1</button>`:''}<button data-a="skip">Skip fishing, go to the shop</button></div>`;
  }
  if(G.phase==='fight'||G.phase==='landed'){
@@ -1339,8 +1461,8 @@ function stageView(){
  if(G.phase==='shop'){
   const m=money(),msg={cut:'You cut the line. The fish is back in the pool.',kept:'Into the trophy pile.',sold:'Fish sold.',snap:'Rough luck with that one.'}[T.result];
   const B=O().shop==='B';
-  const tile=(id,i)=>{if(GDEF[id]&&!DEF[id]){const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'buy',i,mini:!B?true:false,price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}
-   return cardHTML(DEF[id],{button:'buy',i,price:priceOf(id),disabled:m<priceOf(id)})};
+  const tile=(id,i)=>{if(GDEF[id]&&!DEF[id]){const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'buy',i,mini:!B?true:false,cls:'is-mk',price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}
+   return cardHTML(DEF[id],{button:'buy',i,price:priceOf(id),disabled:m<priceOf(id),cls:'is-mk'})};
   const pick=T.gearPick&&G[T.gearPick.from][T.gearPick.i]?`<div class="note">Your 3 Accessory slots are full. Which one does the ${esc(GDEF[G[T.gearPick.from][T.gearPick.i]].name)} replace?
      <div class="row" style="margin-top:6px">${p.gear.map((id,j)=>GDEF[id].slot==='Accessory'?`<button data-a="gearSwap" data-i="${j}">${esc(GDEF[id].name)}</button>`:'').join('')}<button data-a="gearCancel">Never mind</button></div></div>`:'';
   return `<h2>Shop · $${m} to spend</h2>${msg?`<div class="note">${msg}</div>`:''}
@@ -1353,7 +1475,7 @@ function stageView(){
    ${B?`<h3 style="margin-top:10px">Shop <span class="small muted">(tackle and gear from one deck; gear is permanent: 1 Rod, 1 Line, 1 Boat, up to 3 Accessories)</span></h3><div class="cards">${G.market.map(tile).join('')||'<p>Sold out.</p>'}</div>`
    :`<h3 style="margin-top:10px">Tackle</h3><div class="cards">${G.market.map(tile).join('')||'<p>Sold out.</p>'}</div>
    <h3 style="margin-top:10px">Gear <span class="small muted">(permanent: 1 Rod, 1 Line, 1 Boat and up to 3 Accessories. A full slot means the new one replaces one you own.)</span></h3>
-   <div class="cards">${G.gearMarket.map((id,i)=>{const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'gear',i,mini:true,price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}).join('')||'<p>Sold out.</p>'}</div>`}
+   <div class="cards">${G.gearMarket.map((id,i)=>{const g=GDEF[id],own=gearOut(p,g);return cardHTML(g,{button:'gear',i,mini:true,cls:'is-mk',price:gearPrice(g),disabled:m<gearPrice(g),tag:own?'replaces '+GDEF[own].name:own===undefined?'replaces an Accessory':''})}).join('')||'<p>Sold out.</p>'}</div>`}
    <div class="row" style="margin-top:14px"><button data-a="restock" ${T.restocked||m<CONFIG.restockCost?'disabled':''}>${T.restocked?'Shop restocked':`Restock the shop ($${CONFIG.restockCost})`}</button>
     <button class="pri" data-a="end">End turn</button></div>`;
  }
@@ -1391,10 +1513,10 @@ function sideView(){
 function overView(){
  const rows=G.players.map(p=>({p,vp:vpOf(p)})).sort((a,b)=>b.vp-a.vp);
  const tie=rows.filter(r=>r.vp===rows[0].vp);
- return `<div class="box"><h2 style="font-size:40px">${tie.length>1?'A tie: '+tie.map(r=>esc(r.p.name)).join(' and ')+'!':esc(rows[0].p.name)+' wins the tournament!'}</h2>
+ return `<div class="box"><h2 class="fx-win" style="font-size:40px">${tie.length>1?'A tie: '+tie.map(r=>esc(r.p.name)).join(' and ')+'!':esc(rows[0].p.name)+' wins the tournament!'}</h2>
   <p class="muted">${esc(biome().name)} · ${G.rounds} rounds. ${esc(G.endNote)} Everyone flips over their trophy pile and adds up the VP.</p>
   <p>${G.awardResults.map(r=>`<b>${esc(ADEF[r.a].name)}</b> (${ADEF[r.a].vp} VP): ${r.ws.length?r.ws.map(i=>esc(G.players[i].name)).join(' and '):'nobody'}`).join(' · ')}</p>
-  ${rows.map(r=>`<h3 style="margin:18px 0 8px">${esc(r.p.name)}: ${r.vp} VP</h3><div class="cards">${r.p.pile.map(id=>cardHTML(VPCARD(id),{mini:true})).join('')||'<p class="muted">No trophies.</p>'}</div>`).join('')}
+  ${rows.map(r=>`<div class="over-row"><h3 style="margin:18px 0 8px">${esc(r.p.name)}: <span class="vpn" data-v="${r.vp}">${r.vp}</span> VP</h3><div class="cards">${r.p.pile.map(id=>cardHTML(VPCARD(id),{mini:true})).join('')||'<p class="muted">No trophies.</p>'}</div></div>`).join('')}
   <div class="row" style="margin-top:16px"><button class="pri" data-a="newgame">Play again</button></div></div>`;
 }
 
@@ -1472,6 +1594,7 @@ function readNames(){setupNames=setupNames.map((n,i)=>document.getElementById('n
 app.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
  const a=b.dataset.a,i=b.dataset.i;
+ if(b.classList.contains('gcard'))clickSrc={rect:b.getBoundingClientRect(),html:b.outerHTML};
  if(window.NET?.click?.(a,i,b))return;   // online play decides who may act, and re-renders itself
  if(a==='addp'){readNames();setupNames.push(`Angler ${setupNames.length+1}`)}
  else if(a==='rmp'){readNames();setupNames.pop()}
@@ -1492,6 +1615,9 @@ addEventListener('hashchange',route);
 window.CR={get G(){return G},set G(v){G=v},get ME(){return ME},set ME(v){ME=v},get setupNames(){return setupNames},set setupNames(v){setupNames=v},
  get setupBiome(){return setupBiome},set setupBiome(v){if(BDEFS[v])setupBiome=v},get setupOpts(){return setupOpts},set setupOpts(v){setupOpts={...OPTION_DEFAULTS,...v}},get view(){return view},
  A,render,newGame,readNames,cardHTML,esc,DEF,GDEF,FDEF,ADEF,BDEFS,VPCARD,vpOf,lineOf,gearList,gearSum};
+// Motion switch
+{const m=document.getElementById('motion');if(m){const show=()=>{m.textContent=motionOn?'Motion on':'Motion off';m.setAttribute('aria-pressed',String(motionOn))};show();
+ m.onclick=()=>{motionOn=!motionOn;try{localStorage.setItem('cr-motion',motionOn?'on':'off')}catch(e){}show()}}}
 // header logo (the ribbon from the card backs); the words stay if the picture is missing
 {const h=document.querySelector('header h1'),im=h&&h.querySelector('.logo');if(im){im.onload=()=>{im.hidden=false;h.classList.add('has-logo')};im.src=ART_BASE+'ui_logo.webp'}}
 // keep the game through page reloads
