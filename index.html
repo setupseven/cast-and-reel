@@ -239,11 +239,87 @@ textarea{width:100%;min-height:160px;font:12px ui-monospace,monospace;background
 .rf-hr{border:0;border-top:calc(.3*var(--u)) solid #ddd3bd;margin:0;width:100%}
 .rf-kw{display:flex;flex-direction:column;gap:calc(.8*var(--u))}
 .rf-kw .ptx,.k-ref .rf-ph{font-size:calc(7*var(--f))}
+/* ===== table theme (2026-12-28): matches the printed game. Navy table, parchment panels with a tan double rule,
+   the ribbon logo, round biome medallions, bobber-red buttons. Card faces above are untouched. ===== */
+:root{color-scheme:light;--navy:#16222f;--navy2:#22344a;--parch:#f7f0e0;--parch2:#eee2c6;--tan:#b59d6b;--tand:#8a7346;
+ --bg:var(--navy);--ink:#1c2733;--muted:#5f6670;--panel:var(--parch);--line:#d8c9a6;--water:var(--navy);--bob:#c23b2a;--gold:#e2b24a;--cream:#efe6d2}
+body{background:radial-gradient(ellipse 120% 70% at 50% -10%,#2a4057 0%,var(--navy) 62%) fixed,var(--navy);color:var(--cream);font-size:16px}
+header{background:#0f1923;border-bottom:3px double var(--tan);padding:10px max(16px,3vw);gap:10px}
+header h1{display:flex;align-items:center;color:var(--cream)}
+header .logo{height:clamp(48px,7vw,74px);width:auto;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+header h1.has-logo .logo-tx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+nav a{color:var(--cream);border:1px solid transparent;font-family:Rubik,sans-serif;font-weight:700;letter-spacing:.01em}
+nav a:hover{border-color:#b59d6b66}
+nav a.on{background:var(--parch);color:var(--navy);border-color:var(--tan)}
+main{max-width:1320px;padding:18px max(16px,2vw) 28px}
+.box{position:relative;background:radial-gradient(ellipse at 50% 30%,#fbf6ea,var(--parch) 70%);color:var(--ink);border:1px solid var(--tan);border-radius:6px;
+ box-shadow:inset 0 0 0 4px var(--parch),inset 0 0 0 5px #b59d6b55,0 6px 18px rgba(0,0,0,.28);padding:16px}
+.box .box{box-shadow:inset 0 0 0 3px var(--parch),inset 0 0 0 4px #b59d6b44}
+.box::before,.box::after{content:"";position:absolute;top:-4px;width:7px;height:7px;background:var(--parch);border:1px solid var(--tan);transform:rotate(45deg)}
+.box::before{left:-4px}.box::after{right:-4px}
+.muted{color:var(--muted)}
+h2{color:inherit}
+.box h2,.box h3{color:var(--navy)}
+button{border-radius:8px;border:1.5px solid var(--navy);background:#fffaf0;color:var(--navy);font-weight:700;box-shadow:0 2px 0 #16222f33}
+button:hover:not(:disabled){background:#fff}
+button.pri{background:linear-gradient(#d24734,var(--bob));border-color:#8f2a1d;color:#fff;box-shadow:0 2px 0 #7d2418,inset 0 1px 0 #ffffff40;text-shadow:0 1px 0 #0003}
+button.pri:hover:not(:disabled){background:linear-gradient(#dc5440,#c9412f)}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.gcard,button.gcard{box-shadow:none;background:none;border:0}
+button.gcard:active:not(:disabled){transform:translateY(-2px)}
+button:focus-visible,.gcard:focus-visible{outline:3px solid var(--gold)}
+input{background:#fffaf0;border:1.5px solid var(--tan);color:var(--ink)}
+input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+/* scoreboard */
+.status{gap:12px;margin-bottom:18px}
+.status .box{padding:10px 14px}.status b{color:var(--navy);font-size:19px}
+/* the pool: the biome's own picture behind a navy fade, with its round medallion */
+.pool-head{display:flex;gap:14px;align-items:center;padding:14px 16px;margin:0 0 10px;border:1px solid #b59d6b88;border-radius:6px;color:var(--cream);
+ background:linear-gradient(90deg,rgba(15,25,35,.94) 0%,rgba(15,25,35,.78) 55%,rgba(15,25,35,.35) 100%),var(--bimg) center/cover,var(--navy2)}
+.pool-head h2{font-size:clamp(26px,4vw,34px);color:var(--cream)}
+.pool-head p{margin:4px 0 0;color:#e6dcc6}.pool-head .muted{color:#c9bea6}
+.medal{width:76px;height:76px;border-radius:50%;object-fit:cover;flex:none;border:3px solid var(--parch);box-shadow:0 0 0 2px var(--tan),0 4px 10px rgba(0,0,0,.5)}
+@media(max-width:600px){.medal{width:56px;height:56px}.pool-head{padding:10px 12px}}
+.pool{gap:16px}
+.pslot .row{margin-top:8px}
+.pempty{background:#ffffff0d;border:1.5px dashed #b59d6b88;color:#d9cfb8;border-radius:8px}
+/* turn steps */
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:-4px 0 12px;font:700 13px Rubik,sans-serif}
+.steps span{padding:4px 10px;border-radius:999px;color:var(--muted);border:1px solid transparent}
+.steps span.on{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.steps span.done{color:var(--tand)}
+.steps i{color:var(--tan);font-style:normal;align-self:center}
+.stage{margin:16px 0}.stage h2{font-size:28px;color:var(--navy)}
+/* Reel and Tension: inset gauges in a tan frame */
+.meter{height:30px;border-radius:6px;background:#e4d8bd;border:1px solid var(--tan);box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}
+.meter i{border-radius:5px}
+.m-reel i{background:linear-gradient(#45b07c,#2f8a5d)}.m-ten i{background:linear-gradient(#d65a45,#ad3324)}
+.meter span{color:#fff;text-shadow:0 0 3px #000c,0 1px 2px #000c}
+/* notes, hand, side panels */
+.note{background:#f3e2b4;color:var(--ink);border:1px solid #d6bd7f;border-radius:6px}
+.hand{margin-top:20px}
+.hand>h3{color:var(--cream);font-size:22px}.hand>h3 .muted{color:#c9bea6;font-family:Inter,sans-serif;font-weight:400}
+.hand .note{color:var(--ink)}
+.side{gap:14px}.side h3{font-size:19px}
+.pile .cur{color:var(--bob);font-weight:700}
+.log div{border-bottom:1px solid #d8c9a6}
+.opts button.on{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.bpick.on .gcard{outline-color:var(--gold)}
+.marker{background:var(--bob)}
+.rules{color:var(--cream)}.rules h2{color:var(--cream)}.rules .kwlist{color:var(--cream)}
+.psec h3,.noprint h2{color:var(--cream)}.noprint .muted,.psec .muted{color:#c9bea6}
+.gear{margin-top:18px;container-type:inline-size}.gear .cards{flex-wrap:nowrap;gap:8px}
+.gear .gcard,.gear .gslot{--u:min(.62mm,calc((100cqw - 40px)/378));--f:calc(var(--u)*.3528)}.gear>h3{color:var(--cream);font-size:22px;margin-bottom:8px}.gear>h3 .muted{color:#c9bea6;font-family:Inter,sans-serif;font-weight:400}
+.gslot{flex:none;width:calc(63*var(--u));height:calc(88*var(--u));border:1.5px dashed #b59d6b99;border-radius:calc(3*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#d9cfb8;font:700 14px Rubik,sans-serif;background:#ffffff08}
+.gslot i{font:400 12px Inter,sans-serif;color:#a99f8a}
+@container (max-width:520px){.gear .cards{flex-wrap:wrap}.gear .gcard,.gear .gslot{--u:min(.62mm,calc((100cqw - 20px)/189))}.gslot{font-size:13px}}
+textarea{background:#fffaf0;color:var(--ink);border-color:var(--tan)}
+details summary{color:var(--navy)}
 </style>
 </head>
 <body>
 <header>
- <h1>Cast &amp; <span>Reel</span></h1>
+ <h1><img class="logo" alt="" hidden><span class="logo-tx">Cast &amp; <span>Reel</span></span></h1>
  <nav id="nav"><a href="#play">Play</a><a href="#rules">Rules</a><a href="#cards">Card sheet</a></nav>
 </header>
 <main id="app"><p>Loading the pool…</p></main>
@@ -1175,9 +1251,10 @@ function poolView(){
  const mine=p.reserved.map((r,k)=>{const ok=cast&&!busy&&r.turn!==G.turnNo&&canReach(r.fish);
   return `<div class="pslot">${cardHTML(FDEF[r.fish],{live:true,tag:'Reserved'})}<div class="row">${cast?`<button class="pri" data-a="castReserved" data-i="${k}" ${ok?'':'disabled'}>${r.turn===G.turnNo?'Reserved this turn':`Cast at it (${reachFor(r.fish)} of ${castNeed(r.fish)})`}</button><button data-a="giveUp" data-i="${k}" ${busy?'disabled':''}>Give it up</button>`:''}</div></div>`}).join('');
  const held=p.held.map((h,k)=>`<div class="pslot">${cardHTML(FDEF[h.fish],{live:true,tag:'Still out there'})}<div class="row">${cast?`<button class="pri" data-a="held" data-i="${k}" ${castNow()>=1&&!busy?'':'disabled'}>Cast at it (needs Cast 1)</button>`:''}</div></div>`).join('');
- return `<h2 style="font-size:28px">${esc(biome().name)} <span class="small muted" style="font-family:Inter;font-weight:400">${hooksHTML(biome().hooks)}</span></h2>
-  <p class="muted" style="margin:2px 0 6px"><i>${esc(biome().text)}</i>${biome().ruleText&&O().biomeRule==='on'?` <b>${esc(biome().ruleText)}</b>`:''}</p>
-  <p class="small muted" style="margin:0">The pool · fish deck ${G.fishDeck.length} left · ${G.box.length} sold back to the box</p>
+ const bimg=imgOf(biome());
+ return `<div class="pool-head"${bimg?` style="--bimg:url('${esc(bimg)}')"`:''}>${bimg?`<img class="medal" src="${esc(bimg)}" alt="">`:''}<div><h2>${esc(biome().name)} <span class="small" style="font-family:Inter;font-weight:400">${hooksHTML(biome().hooks)}</span></h2>
+  <p><i>${esc(biome().text)}</i>${biome().ruleText&&O().biomeRule==='on'?` <b>${esc(biome().ruleText)}</b>`:''}</p>
+  <p class="small muted">The pool · fish deck ${G.fishDeck.length} left · ${G.box.length} sold back to the box</p></div></div>
   <div class="pool">${slots}${online}${!G.pool.length&&!online?'<div class="pempty">The pool is empty.</div>':''}</div>
   ${mine||held?`<h3 style="margin:10px 0 4px">${esc(p.name)}'s own fish</h3><div class="pool">${mine}${held}</div>`:''}`;
 }
@@ -1190,8 +1267,17 @@ function playView(){
   <div class="box"><span class="muted small">Awards (scored at the end)</span><div class="small">${leaders}</div></div>
   <div class="box"><span class="muted small">Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span><b>Deck ${p.deck.length} · Discard ${p.discard.length}</b></div>
  </div>`;
- return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${stageView()}</div></div>${myTurn()?handView():waitHandView()}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>`;
+ return status+`<div class="grid"><div><div class="${myTurn()?'':'watching'}">${poolView()}<div class="box stage">${stepsHTML()}${stageView()}</div></div>${myTurn()?handView():waitHandView()}${ME===-1?'':gearView(viewer(),ME==null||ME===G.cur?viewer().name+"'s gear":'Your gear')}${window.NET?.extra?.()||''}</div><div class="side">${sideView()}</div></div>`;
 }
+// gear rack: 1 Rod, 1 Line, 1 Boat, 3 Accessories, then gear with no slot; empty slots are outlined
+function gearView(p,title){
+ const ids=p.gear.slice(),take=sl=>{const k=ids.findIndex(id=>GDEF[id].slot===sl);return k<0?null:ids.splice(k,1)[0]};
+ const slots=[['Rod',take('Rod')],['Line',take('Line')],['Boat',take('Boat')],['Accessory',take('Accessory')],['Accessory',take('Accessory')],['Accessory',take('Accessory')],...ids.map(id=>['No slot',id])];
+ return `<div class="gear"><h3>${esc(title)} <span class="small muted">always in play · Line ${lineOf(p)} · Cast +${castBonus(p)} · Lure +${lureBonus(p)}</span></h3>
+  <div class="cards">${slots.map(([sl,id])=>id?cardHTML(GDEF[id],{mini:true,nocost:true}):`<div class="gslot"><span>${sl}</span><i>empty</i></div>`).join('')}</div></div>`}
+// the four steps of a turn, the current one marked
+function stepsHTML(){const ph=G.phase==='snap'?'fight':G.phase,L=[['cast','Cast'],['fight','Fight'],['landed','Keep or sell'],['shop','Shop']],k=L.findIndex(x=>x[0]===ph);
+ return `<div class="steps" aria-label="Turn steps">${L.map(([id,l],j)=>`<span class="${j===k?'on':j<k?'done':''}">${l}</span>`).join('<i>›</i>')}</div>`}
 // online play: while someone else takes their turn, show your own hand (nothing to click)
 function waitHandView(){
  if(ME==null||ME<0)return '';
@@ -1203,7 +1289,8 @@ function stageView(){
  const p=P(),T=G.T;
  const fc=G.phase==='fight'?fightCodes():[];
  const fbtn=(c,id)=>fc.includes(c)&&T.untangling==null&&DEF[id].untangle&&p.hand.length?{button:'untangleF',i:c}:{};   // a Tangle in the fight: pay with a card from the hand
- const inPlay=()=>T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',...fbtn('f'+j,id)})).join('')}</div>`:'';
+ const fightPile=()=>{const n=T.lastPull.length,L=T.pulls.length;return L?`<p class="small muted">Fight cards this turn (tension ${T.pulls.reduce((a,x)=>a+FCDEF[x].value,0)} from the fish):</p><div class="cards" style="margin-bottom:8px">${T.pulls.map((x,j)=>cardHTML(FCDEF[x],{mini:true,tag:j>=L-n?'just now':''})).join('')}</div>`:''};
+ const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',...fbtn('f'+j,id)})).join('')}</div>`:'');
  if(G.phase==='cast'){
   const mkOk=O().marker!=='off'&&G.marker===G.cur&&!G.markerUsed&&!T.mk,dl=O().discardLure,dlOk=dl!=='off'&&!(dl==='once'&&T.discLureN>=1)&&p.hand.length;
   return `<h2>Cast</h2><p>Play cards from your hand for <b>Cast</b> and <b>Lure</b>. Spend Lure to make pool fish swim off (a new one shows up each time), then cast at a fish whose Cast you reach. Cards you keep can be played in the fight, or pay their $ at the shop.</p>
@@ -1232,7 +1319,7 @@ function stageView(){
     ${notes.length&&G.phase==='fight'?`<div class="note small">${notes.join('<br>')}</div>`:''}
     ${G.phase==='fight'?`<p class="small">${d.wild?'':'Play Reel and Drag cards from your hand: '+(d.brawl?'it fights then too. ':'the fish doesn\'t fight. ')}Flip your top card: the fish fights, and you draw <b>${fightOf(f)}</b> Fight card${fightOf(f)===1?'':'s'} (0 to 3 tension each), plus the card's own Tension.</p>
      <p class="small">Chance the Fight cards alone snap your line on the next flip: <b style="color:${snapChance(fightOf(f))>.33?'var(--bob)':'inherit'}">${Math.round(snapChance(fightOf(f))*100)}%</b> · Fight deck ${G.fightDeck.length} left</p>
-     ${T.lastPull.length?`<p class="small muted">The fish just fought:</p><div class="cards" style="margin-bottom:8px">${T.lastPull.map(x=>cardHTML(FCDEF[x],{mini:true})).join('')}</div>`:''}
+     ${fightPile()}
      <div class="row">${p.deck.length?`<button class="pri" data-a="flip" ${T.thief?'disabled':''}>Flip top card</button>`:`<button disabled>Deck empty: no flips</button>`}<button data-a="cut">Cut the line</button></div>`
     :landed}
    </div></div>${inPlay()}`;
@@ -1295,7 +1382,7 @@ function sideView(){
    <p class="small muted" style="margin:6px 0 0">VP stays secret until the end.</p></div>
   <div class="box"><h3>Catches <span class="small muted">kept fish are public</span></h3>${G.players.map(q=>`<div class="small"><b>${esc(q.name)}:</b> ${q.pile.filter(id=>FDEF[id]).map(f=>esc(FDEF[f].name)).join(', ')||'nothing kept yet'}${q.reserved.length?` · <i>Reserved: ${q.reserved.map(r=>esc(FDEF[r.fish].name)).join(', ')}</i>`:''}${q.held.length?` · <i>Still out there: ${q.held.map(h=>esc(FDEF[h.fish].name)).join(', ')}</i>`:''}</div>`).join('')}</div>
   <div class="box"><h3>Your trophy pile</h3>${p.pile.length?p.pile.map(id=>`<div class="small">${esc(VPCARD(id).name)} · ${VPCARD(id).vp} VP</div>`).join(''):'<p class="small muted">Empty so far.</p>'}
-   <h3 style="margin-top:10px">Gear</h3>${gear.length?gear.map(g=>`<div class="small">${esc(g.name)} (${g.slot||'no slot'}): ${esc(gearSum(g))}</div>`).join(''):'<p class="small muted">Basic rod (Line 8).</p>'}</div>
+</div>
   <div class="box"><details><summary>What the numbers and keywords mean</summary>${legendHTML()}</details></div>
   <div class="box"><h3>Log</h3><div class="log">${G.log.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>
   <div class="row"><button data-a="newgame">New game</button></div>`;
@@ -1405,6 +1492,8 @@ addEventListener('hashchange',route);
 window.CR={get G(){return G},set G(v){G=v},get ME(){return ME},set ME(v){ME=v},get setupNames(){return setupNames},set setupNames(v){setupNames=v},
  get setupBiome(){return setupBiome},set setupBiome(v){if(BDEFS[v])setupBiome=v},get setupOpts(){return setupOpts},set setupOpts(v){setupOpts={...OPTION_DEFAULTS,...v}},get view(){return view},
  A,render,newGame,readNames,cardHTML,esc,DEF,GDEF,FDEF,ADEF,BDEFS,VPCARD,vpOf,lineOf,gearList,gearSum};
+// header logo (the ribbon from the card backs); the words stay if the picture is missing
+{const h=document.querySelector('header h1'),im=h&&h.querySelector('.logo');if(im){im.onload=()=>{im.hidden=false;h.classList.add('has-logo')};im.src=ART_BASE+'ui_logo.webp'}}
 // keep the game through page reloads
 window.claude?.hot?.snapshot?.(()=>({G,setupNames,setupBiome,setupOpts}));
 function start(d){if(d&&d.G&&d.G.v==='fp1')G=d.G;if(d&&d.setupNames)setupNames=d.setupNames;if(d&&d.setupBiome)setupBiome=d.setupBiome;if(d&&d.setupOpts)setupOpts={...OPTION_DEFAULTS,...d.setupOpts};route()}
