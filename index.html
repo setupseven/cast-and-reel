@@ -318,9 +318,9 @@ details summary{color:var(--navy)}
 /* Fight cards: earlier ones overlap on the left (each shows its Tension edge), the ones just drawn spread out on the right */
 .fpile{display:flex;align-items:flex-start;gap:14px;margin-bottom:8px;flex-wrap:wrap}
 .fstack{display:flex;padding-right:4px}
-.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 26px)}
-.fstack .gcard{box-shadow:-3px 0 6px rgba(0,0,0,.18);border-radius:calc(3*var(--u))}
-@media(max-width:600px){.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 20px)}}
+.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 30px)}
+.fstack .gcard{position:relative;isolation:isolate;box-shadow:-4px 0 7px rgba(0,0,0,.22);border-radius:calc(3*var(--u))}
+@media(max-width:600px){.fstack .gcard+.gcard{margin-left:calc(-63*var(--u) + 24px)}}
 /* your turn (online): a slow gold glow around the play area, the status box in gold, the pill in gold */
 .turn-glow{position:absolute;inset:-4px;border-radius:9px;border:3px solid var(--gold);box-shadow:0 0 28px 10px #e2b24aaa,inset 0 0 18px #e2b24a77;pointer-events:none;z-index:2;animation:fxglow 1.6s ease-in-out infinite alternate}
 @keyframes fxglow{from{opacity:.55}to{opacity:1}}
@@ -811,10 +811,11 @@ const hourName = r=>{const x=CONFIG.startHour+r-1;return (x%12||12)+':00 '+(x%24
 // rounds = full rotations of the table; G.cur goes 0..n-1 every round
 const turnsLeftFor = i=>(G.rounds-G.round)+(i>=G.cur?1:0);
 
-// reshuffle = true only for the hand drawn at the end of a turn (and at setup): mid-turn, an empty deck stays empty
-function draw(p,n,reshuffle){
+// whenever the deck runs out (drawing or flipping, any time), shuffle the discard pile into a new deck and keep going
+function reshuffleDeck(p){if(!p.discard.length)return false;p.deck=shuffle(p.discard);p.discard=[];log(`${p.name} shuffles their discard pile into a new deck.`);return true}
+function draw(p,n){
  for(let i=0;i<n;i++){
-  if(!p.deck.length){if(!reshuffle||!p.discard.length)return;p.deck=shuffle(p.discard);p.discard=[];log(`${p.name} shuffles their discard pile.`)}
+  if(!p.deck.length&&!reshuffleDeck(p))return;
   p.hand.push(p.deck.pop());
  }
 }
@@ -916,7 +917,7 @@ function toShop(result){if(G.T.allIn){G.T.allIn=false;G.T.owe=5;oweSettle()}
  G.T.result=result;G.phase='shop';G.T.coin+=CONFIG.shopBonus+gearList(P()).reduce((s,g)=>s+(g.shopBonus||0),0)}
 // start the fight with fish f (already taken out of wherever it was)
 // the cast is over: the cards played to cast go straight to the discard pile
-function endCast(){const p=P(),T=G.T,keep=T.played.filter(x=>DEF[x].burnsOut);p.discard.push(...T.played.filter(x=>!DEF[x].burnsOut));T.played=keep;T.castN=keep.length}
+function endCast(){const T=G.T;T.castN=T.played.length}   // the cast cards stay in play, but only cards played from here on count in the fight
 function beginFight(f,from){
  const p=P(),T=G.T;
  endCast();T.fish=f;T.peek=false;T.scout=false;T.trashing=false;T.reserving=false;T.discLurePick=false;
@@ -1106,7 +1107,7 @@ const A = {
  thief(i){const p=P(),T=G.T;if(!T.thief||p.hand[i]==null)return;const id=p.hand.splice(i,1)[0];p.discard.push(id);T.thief=false;log(`${p.name} loses ${DEF[id].name} to the bait thief.`)},
  flip(){
   const p=P(),T=G.T;if(G.phase!=='fight'||T.thief)return;
-  if(!p.deck.length){log('Your deck is empty: no cards left to flip.');return}   // no reshuffle mid-turn
+  if(!p.deck.length&&!reshuffleDeck(p)){log('No cards left to flip: your deck and discard pile are both empty.');return}
   const id=p.deck.pop(),d=DEF[id];T.flipped.push(id);T.lastPull=[];
   T.reel+=d.reel||0;
   const tug=(d.effect==='hat'?0:pull(fightOf(T.fish)))+(d.extraPull?pull(d.extraPull):0);
@@ -1438,7 +1439,7 @@ function stageView(){
  const fbtn=(c,id)=>fc.includes(c)&&T.untangling==null&&DEF[id].untangle&&p.hand.length?{button:'untangleF',i:c}:{};   // a Tangle in the fight: pay with a card from the hand
  const fightPile=()=>{const n=T.lastPull.length,L=T.pulls.length;if(!L)return '';const old=T.pulls.slice(0,L-n),now=T.pulls.slice(L-n);
   return `<p class="small muted">Fight cards this turn: tension ${T.pulls.reduce((a,x)=>a+FCDEF[x].value,0)} from the fish${old.length?` · ${old.length} earlier, stacked`:''}</p><div class="fpile">${old.length?`<div class="fstack">${old.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc'})).join('')}</div>`:''}<div class="cards fnew">${now.map(x=>cardHTML(FCDEF[x],{mini:true,cls:'is-fc',tag:'just now'})).join('')}</div></div>`};
- const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'played',cls:'is-pl',...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',cls:'is-fl',...fbtn('f'+j,id)})).join('')}</div>`:'');
+ const inPlay=()=>(G.phase!=='fight'?fightPile():'')+(T.flipped.length||T.played.length?`<p class="small muted" style="margin-top:10px">Played and flipped this turn</p><div class="cards">${T.played.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:j<(T.castN||0)?'cast':'played',cls:'is-pl'+(j<(T.castN||0)?' castcard':''),...fbtn('p'+j,id)})).join('')}${T.flipped.map((id,j)=>cardHTML(DEF[id],{mini:true,nocost:true,tag:'flipped',cls:'is-fl',...fbtn('f'+j,id)})).join('')}</div>`:'');
  if(G.phase==='cast'){
   const mkOk=O().marker!=='off'&&G.marker===G.cur&&!G.markerUsed&&!T.mk,dl=O().discardLure,dlOk=dl!=='off'&&!(dl==='once'&&T.discLureN>=1)&&p.hand.length;
   return `<h2>Cast</h2><p>Play cards from your hand for <b>Cast</b> and <b>Lure</b>. Spend Lure to make pool fish swim off (a new one shows up each time), then cast at a fish whose Cast you reach. Cards you keep can be played in the fight, or pay their $ at the shop.</p>
@@ -1468,7 +1469,7 @@ function stageView(){
     ${G.phase==='fight'?`<p class="small">${d.wild?'':'Play Reel and Drag cards from your hand: '+(d.brawl?'it fights then too. ':'the fish doesn\'t fight. ')}Flip your top card: the fish fights, and you draw <b>${fightOf(f)}</b> Fight card${fightOf(f)===1?'':'s'} (0 to 3 tension each), plus the card's own Tension.</p>
      <p class="small">Chance the Fight cards alone snap your line on the next flip: <b style="color:${snapChance(fightOf(f))>.33?'var(--bob)':'inherit'}">${Math.round(snapChance(fightOf(f))*100)}%</b> · Fight deck ${G.fightDeck.length} left</p>
      ${fightPile()}
-     <div class="row">${p.deck.length?`<button class="pri" data-a="flip" ${T.thief?'disabled':''}>Flip top card</button>`:`<button disabled>Deck empty: no flips</button>`}<button data-a="cut">Cut the line</button></div>`
+     <div class="row">${p.deck.length||p.discard.length?`<button class="pri" data-a="flip" ${T.thief?'disabled':''}>Flip top card</button>`:`<button disabled>No cards left to flip</button>`}<button data-a="cut">Cut the line</button></div>`
     :landed}
    </div></div>${inPlay()}`;
  }
@@ -1560,15 +1561,15 @@ function rulesView(){
   <li><b>Cast.</b> Play cards from your hand for Cast and Lure (gear adds its bonuses every turn).
    <ul><li><b>Lure:</b> when you play a card with Lure, you may right away <b>cycle</b> that many pool fish: each one swims off to the bottom of the fish deck and a new fish is revealed. You may look at each new fish before cycling the next. Lure can't be saved up: once you play another card or cast, any Lure left from that card is lost. Lure from gear may be used any time during your cast.</li>
    ${(G?G.opt:setupOpts).marker==='off'?'':`<li><b>LURE 1 marker:</b> if you hold it, you may use it once to cycle 1 fish. At the end of each round, pass it to the left: that player starts the next round. (Options: it passes when used, or it is not used.)</li>`}
-   <li><b>Cast:</b> pick a pool fish whose Cast number you reach and fight it. Or skip fishing and go to the shop.</li><li>When the cast ends, discard the cards you played to cast right away.</li></ul></li>
+   <li><b>Cast:</b> pick a pool fish whose Cast number you reach and fight it. Or skip fishing and go to the shop.</li><li>Cards you play to cast stay in your play area until the end of your turn. They don't count in the fight.</li></ul></li>
   <li><b>Fight.</b> The fish has <b>Distance</b> (how much Reel you need) and <b>Fight</b> (how many Fight cards it draws each time you flip).
    <ul><li>Play a card from your hand: add its Reel, add its own Tension, take away its Drag. The fish doesn't fight, unless its card says so.</li>
-   <li>Or flip the top card of your deck: add its Reel, Tension and Drag, <b>and</b> the fish fights: draw as many Fight cards as its Fight number and add their tension. If your deck is empty, you can't flip: you don't shuffle your discard pile until the end of your turn.</li>
+   <li>Or flip the top card of your deck: add its Reel, Tension and Drag, <b>and</b> the fish fights: draw as many Fight cards as its Fight number and add their tension. If your deck is empty, shuffle your discard pile to make a new deck, then flip.</li>
    <li>If tension exceeds your Line (${CONFIG.baseLine} to start), the line <b>snaps</b>: take a Tangle and draw a Snap card. Otherwise, if Reel reaches Distance, you land it. <b>The snap comes first.</b></li>
    <li>You can cut the line at any time.</li>
    <li><b>A fish that gets away</b> (snap or cut) goes back into the pool, in its old place.</li></ul></li>
   <li><b>Keep or sell.</b> Keep a landed fish: it goes straight into your face-down trophy pile. Or sell it for its $: it goes on the bottom of the fish deck (catch and release; an option puts it back in the box instead). Either way, refill the pool.</li>
-  <li><b>Shop.</b> You get $${CONFIG.shopBonus}, and every card still in your hand pays its $. Buy what you can afford. A bought card's space stays <b>empty until the end of your turn</b>; then it is filled from its deck. Once per turn you may pay $${CONFIG.restockCost} to restock the shop: put all of it back under its deck and deal a fresh one. Then discard everything and draw ${CONFIG.handSize}. If your deck runs out while you draw, shuffle your discard pile to make a new deck and keep drawing. This is the only time you shuffle your discard pile.</li></ol>
+  <li><b>Shop.</b> You get $${CONFIG.shopBonus}, and every card still in your hand pays its $. Buy what you can afford. A bought card's space stays <b>empty until the end of your turn</b>; then it is filled from its deck. Once per turn you may pay $${CONFIG.restockCost} to restock the shop: put all of it back under its deck and deal a fresh one. Then discard your hand and every card you played this turn, and draw ${CONFIG.handSize}. Whenever your deck runs out, shuffle your discard pile to make a new deck and keep going.</li></ol>
  <p><b>Phase cards</b> have effects that depend on when you play them: <b>Cast:</b> before you attempt a catch, <b>Fight:</b> while attempting to catch, <b>Shop:</b> after attempting to catch, <b>Any time:</b> whenever you like.</p>
  <p>Each card is used once per turn: to cast, in the fight, or kept for money. Every snap puts a <b>Tangle</b> (Tension 2) in your discard pile. Any time it is in your hand or the fight: discard another card from your hand to remove the Tangle from your deck.</p>
  <h2>Rounds and the end</h2>
